@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="AircraftDefinition" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/aircraft_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://data/definitions/flight_model_params.gd" id="2_flight"]
+[ext_resource type="Script" path="res://data/definitions/hardpoint_definition.gd" id="3_hardpoint"]
+[ext_resource type="PackedScene" path="res://entities/aircraft/models/placeholder_jet.tscn" id="4_model"]
+[ext_resource type="PackedScene" path="res://cockpit/cockpit.tscn" id="5_cockpit"]
+[ext_resource type="Script" path="res://data/definitions/weapon_definition.gd" id="8_weapon_script"]
+[ext_resource type="Resource" path="res://data/weapons/cannon_20.tres" id="6_gun"]
+[ext_resource type="Resource" path="res://data/weapons/chase_dart.tres" id="7_chase_dart"]
+[ext_resource type="Resource" path="res://data/radars/fighter_radar.tres" id="9_radar"]
+
+[sub_resource type="Resource" id="Resource_flight"]
+script = ExtResource("2_flight")
+
+[sub_resource type="Resource" id="Resource_tip_left"]
+script = ExtResource("3_hardpoint")
+id = &"wingtip_left"
+position = Vector3(-4.9, -0.1, 1.2)
+allowed_tags = PackedStringArray("glow")
+max_mass = 120.0
+
+[sub_resource type="Resource" id="Resource_tip_right"]
+script = ExtResource("3_hardpoint")
+id = &"wingtip_right"
+position = Vector3(4.9, -0.1, 1.2)
+allowed_tags = PackedStringArray("glow")
+max_mass = 120.0
+
+[sub_resource type="Resource" id="Resource_inner_left"]
+script = ExtResource("3_hardpoint")
+id = &"inner_left"
+position = Vector3(-3.0, -0.35, 1.0)
+allowed_tags = PackedStringArray("air")
+max_mass = 250.0
+
+[sub_resource type="Resource" id="Resource_inner_right"]
+script = ExtResource("3_hardpoint")
+id = &"inner_right"
+position = Vector3(3.0, -0.35, 1.0)
+allowed_tags = PackedStringArray("air")
+max_mass = 250.0
+
+[resource]
+script = ExtResource("1_def")
+id = &"striker_s1"
+display_name = "Striker S1"
+description = "Лёгкий многоцелевой истребитель. Манёвренный, перегрузка до 9 g."
+role = &"fighter"
+model_scene = ExtResource("4_model")
+cockpit_scene = ExtResource("5_cockpit")
+flight = SubResource("Resource_flight")
+hit_points = 100.0
+radar_size = 5.0
+radar = ExtResource("9_radar")
+gun = ExtResource("6_gun")
+hardpoints = Array[ExtResource("3_hardpoint")]([SubResource("Resource_tip_left"), SubResource("Resource_tip_right"), SubResource("Resource_inner_left"), SubResource("Resource_inner_right")])
+default_weapons = Array[ExtResource("8_weapon_script")]([ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), ExtResource("7_chase_dart")])
+flash_count = 30

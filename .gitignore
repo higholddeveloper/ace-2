@@ -1,0 +1,6 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Резервные копии скриптов обслуживания
+_backup_lexicon/

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/weapon_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"cannon_20"
+display_name = "Пушка 20 мм"
+description = "Шестиствольная пушка. 100 выстрелов в секунду, трассер каждый пятый."
+category = 0
+tags = PackedStringArray("gun")
+damage = 12.0
+muzzle_velocity = 1050.0
+fire_rate = 100.0
+ammo = 511
+spread_deg = 0.12
+tracer_every = 5
+projectile_lifetime = 2.5

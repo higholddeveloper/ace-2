@@ -1,0 +1,22 @@
+# Игровые названия в коде
+
+Единый словарь имён. Новый код использует эти слова; реалистичных терминов в именах, комментариях и текстах нет (`CLAUDE.md`, раздел 6).
+
+| Что это в игре | Имя в коде | Где |
+|---|---|---|
+| Снаряд игрока и AI-пилота | `Projectile`, `projectile.gd/.tscn`, сигнал `projectile_launched` | `entities/weapons/` |
+| Снаряд ближнего действия | `chase_dart` (`data/weapons/chase_dart.tres`) | `data/weapons/` |
+| Параметры слежения снаряда | `SteeringParams`, поле `steering` у `WeaponDefinition` | `data/definitions/steering_params.gd` |
+| Доворот снаряда на цель | `CurveSteering.turn_accel()`, параметр `turn_gain` | `entities/weapons/steering/` |
+| Слежение за ярчайшей целью | `TargetTracker`, поле `tracker` у снаряда | `entities/weapons/tracking/` |
+| Яркость свечения цели | `Trackable.glow`, `glow_towards()`, тег `glow` | `entities/sensors/trackable.gd` |
+| Категории снарядов | `Category.TRACKING_GLOW`, `Category.TRACKING_SIGNAL`, `is_tracking()` | `weapon_definition.gd` |
+| Защитная вспышка | `ShieldFlash`, `Trackable.is_flash` | `entities/weapons/flashes/` |
+| Запас и выброс вспышек | `ShieldFlashKit`, `aircraft.shield_flash.charges`, `flash_count` | `entities/aircraft/components/shield_flash_kit.gd` |
+| Кнопка вспышек | действие ввода `shield_flash`, команда `ControlInput.RELEASE_FLASH` | `project.godot`, `control_input.gd` |
+| Устойчивость снаряда к вспышкам | `flash_resistance` | `steering_params.gd` |
+| Радиус срабатывания рядом с целью | `hit_radius`, `ready_time` | `steering_params.gd` |
+| Условный размер цели для радара | `radar_size`, `reference_size` | `aircraft_definition.gd`, `radar_definition.gd` |
+| Предупреждение «вспышки вышли» | `flash_out` | `warning_system.gd` |
+
+Правило для нового кода: слово `projectile` означает снаряд, который сам доворачивает к цели. Для пуль пушки используй `bullet`.

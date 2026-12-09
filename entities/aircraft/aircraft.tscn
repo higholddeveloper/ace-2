@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://entities/aircraft/aircraft.gd" id="1_aircraft"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
+size = Vector3(9, 1.6, 14)
+
+[node name="Aircraft" type="RigidBody3D"]
+script = ExtResource("1_aircraft")
+
+[node name="Hull" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_hull")
+
+[node name="Model" type="Node3D" parent="."]
