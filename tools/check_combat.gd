@@ -1,6 +1,6 @@
 extends Node
 ## Проверка боевых систем без графики: пушка по мишени, снаряд по мишени, снаряд по самолёту
-## без вспышек и с вспышками. Запускается как сцена (нужны автозагрузки):
+## без вспышек и с вспышками. Каждая проверка печатает OK или FAIL, код выхода 1 при провале. Запускается как сцена (нужны автозагрузки):
 ##   Godot_v4.7.2-stable_win64_console.exe --headless --path . res://tools/check_combat.tscn
 
 const START := Vector3(0.0, 2000.0, 0.0)
@@ -9,6 +9,7 @@ var _aircraft: Aircraft
 var _registry: TargetRegistry
 var _drone: TargetDrone
 var _drone_removed: bool = false
+var _failures: int = 0
 
 
 func _ready() -> void:
@@ -26,9 +27,24 @@ func _run() -> void:
 
 	await _gun_test()
 	await _projectile_test()
-	await _threat_test(false)
-	await _threat_test(true)
-	get_tree().quit()
+	var bare := await _threat_test(false)
+	var covered := await _threat_test(true)
+	print("\n== Итоги")
+	_check(bare["warned"], "без вспышек: предупреждение о снаряде включилось")
+	_check(not bare["alive"], "без вспышек: самолёт выбыл из игры")
+	_check(covered["warned"], "со вспышками: предупреждение о снаряде включилось")
+	_check(covered["flashes"] > 0, "со вспышками: вспышки выброшены")
+	_check(covered["alive"], "со вспышками: самолёт цел")
+	print("Провалено проверок: %d" % _failures)
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(condition: bool, text: String) -> void:
+	if condition:
+		print("OK   ", text)
+	else:
+		_failures += 1
+		print("FAIL ", text)
 
 
 func _gun_test() -> void:
@@ -40,6 +56,8 @@ func _gun_test() -> void:
 	_aircraft.control_input.fire_gun = false
 	print("  мишень сбита: %s за %.2f с, зарядов осталось %d из %d" % [
 			_drone_removed, elapsed, _aircraft.weapon_system.gun_ammo, _aircraft.weapon_system.gun_definition.ammo])
+	_check(_drone_removed, "пушка: мишень сбита")
+	_check(_aircraft.weapon_system.gun_ammo < _aircraft.weapon_system.gun_definition.ammo, "пушка: заряды расходуются")
 	await _frames(30)
 	_cleanup_drone()
 
@@ -55,14 +73,18 @@ func _projectile_test() -> void:
 	_aircraft.control_input.pulse(ControlInput.TARGET_NEXT)
 	await _frames(5)
 	print("  цель выбрана: %s, захват: %s" % [_aircraft.weapon_system.designated != null, _aircraft.weapon_system.locked])
+	_check(_aircraft.weapon_system.designated != null, "снаряд: цель выбрана")
+	_check(_aircraft.weapon_system.locked, "снаряд: цель захвачена")
 	_aircraft.control_input.pulse(ControlInput.FIRE_WEAPON)
 	var elapsed := await _wait_until(func() -> bool: return _drone_removed, 15.0)
 	print("  мишень сбита: %s за %.1f с, снарядов осталось %d" % [
 			_drone_removed, elapsed, _aircraft.weapon_system.count_of(_aircraft.definition.default_weapons[0])])
+	_check(_drone_removed, "снаряд: мишень сбита")
 	_cleanup_drone()
 
 
-func _threat_test(with_flashes: bool) -> void:
+## Возвращает итоги: warned, alive, flashes (сколько вспышек выброшено).
+func _threat_test(with_flashes: bool) -> Dictionary:
 	print("\n== Снаряд по самолёту игрока (с 4 км сзади), вспышки: %s" % with_flashes)
 	_start_player()
 	await _frames(5)
@@ -101,7 +123,9 @@ func _threat_test(with_flashes: bool) -> void:
 		projectile.queue_free()
 	_aircraft.control_input.pitch = 0.0
 	_aircraft.control_input.roll = 0.0
+	var result := {"warned": warned, "alive": _aircraft.alive, "flashes": flashes_dropped}
 	await _frames(30)
+	return result
 
 
 func _start_player() -> void:
