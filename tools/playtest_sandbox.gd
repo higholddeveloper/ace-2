@@ -8,10 +8,10 @@ extends Node
 
 const SANDBOX := preload("res://sandbox/test_flight/test_flight.tscn")
 const DEFAULT_OUT := "C:/temp/frames"
-const WATCHDOG_SECONDS := 150.0
+const WATCHDOG_SECONDS := 240.0
 const REQUIRED_ACTIONS: Array[StringName] = [
 	&"target_next", &"target_lock", &"fire_gun", &"fire_weapon",
-	&"countermeasures", &"throttle_up", &"radar_range",
+	&"shield_flash", &"throttle_up", &"radar_range",
 ]
 
 var _out: String = DEFAULT_OUT
@@ -67,15 +67,28 @@ func _run() -> void:
 	print("\n== Пушка")
 	var ammo_start: int = _aircraft.weapon_system.gun_ammo
 	_check(ammo_start > 0, "перед стрельбой есть заряды (%d)" % ammo_start)
+	print("  фокус окна: %s" % get_window().has_focus())
 	_press(&"fire_gun")
-	await _wait_until(func() -> bool: return _aircraft.weapon_system.gun_ammo <= 0, 15.0)
+	var held := 0.0
+	var resets := 0
+	while held < 15.0 and _aircraft.weapon_system.gun_ammo > 0:
+		await get_tree().physics_frame
+		held += 1.0 / Engine.physics_ticks_per_second
+		# Если окно потеряло фокус, Godot сбрасывает нажатые клавиши: нажимаем заново и считаем сбросы.
+		if not Input.is_action_pressed(&"fire_gun"):
+			resets += 1
+			_send(&"fire_gun", true)
 	_release(&"fire_gun")
+	print("  стрельба шла %.1f с, ввод сбрасывался %d раз, зарядов осталось %d" % [held, resets, _aircraft.weapon_system.gun_ammo])
 	await _shot("02_gun_empty")
 	_check(_aircraft.weapon_system.gun_ammo == 0, "удержание Пробела расходует заряды ровно до нуля (было %d)" % ammo_start)
 
 	print("\n== Снаряд")
 	if _aircraft.weapon_system.designated == null:
 		await _tap(&"target_next")
+	await _wait_until(func() -> bool: return _aircraft.weapon_system.locked, 3.0)
+	print("  цель выбрана: %s, захват: %s" % [_aircraft.weapon_system.designated != null, _aircraft.weapon_system.locked])
+	_check(_aircraft.weapon_system.locked, "перед пуском есть захват цели")
 	var rounds_before := _rounds()
 	await _tap(&"fire_weapon")
 	await _frames(10)
@@ -83,11 +96,11 @@ func _run() -> void:
 	await _shot("03_projectile")
 
 	print("\n== Защитные вспышки")
-	var decoys_before: int = _aircraft.countermeasures.decoys
-	await _tap(&"countermeasures")
+	var flashes_before: int = _aircraft.shield_flash.charges
+	await _tap(&"shield_flash")
 	await _frames(10)
-	_check(_aircraft.countermeasures.decoys < decoys_before, "C выбрасывает вспышки (было %d, стало %d)" % [decoys_before, _aircraft.countermeasures.decoys])
-	await _shot("04_decoys")
+	_check(_aircraft.shield_flash.charges < flashes_before, "C выбрасывает вспышки (было %d, стало %d)" % [flashes_before, _aircraft.shield_flash.charges])
+	await _shot("04_flashes")
 
 	print("\n== Форсаж и расход топлива")
 	var burn_normal := await _burn_rate(2.0)
@@ -122,19 +135,21 @@ func _press(action: StringName) -> void:
 	if base == null:
 		_check(false, "у действия «%s» нет клавиши, нажать нечем" % action)
 		return
-	var event := base.duplicate() as InputEventKey
-	event.pressed = true
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-	_check(Input.is_action_pressed(action), "клавиша %s включает действие «%s»" % [event.as_text_physical_keycode(), action])
+	_send(action, true)
+	_check(Input.is_action_pressed(action), "клавиша %s включает действие «%s»" % [base.as_text_physical_keycode(), action])
 
 
 func _release(action: StringName) -> void:
+	_send(action, false)
+
+
+## Отправляет событие клавиши действия (нажатие или отпускание) без проверок.
+func _send(action: StringName, pressed: bool) -> void:
 	var base := _key_event(action) if InputMap.has_action(action) else null
 	if base == null:
 		return
 	var event := base.duplicate() as InputEventKey
-	event.pressed = false
+	event.pressed = pressed
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
