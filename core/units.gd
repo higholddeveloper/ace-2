@@ -22,6 +22,10 @@ static func ms_to_knots(speed: float) -> float:
 	return speed / KNOT
 
 
+static func ms_to_kmh(speed: float) -> float:
+	return speed * 3.6
+
+
 static func m_to_feet(meters: float) -> float:
 	return meters / FOOT
 

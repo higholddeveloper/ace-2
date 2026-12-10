@@ -17,6 +17,16 @@ const TURQUOISE_DIM := Color("#1b7f76")
 const TURQUOISE := Color("#2ec4b6")
 const TURQUOISE_BRIGHT := Color("#5ff5e6")
 
+# --- Панель кабины: металл оправ, экраны приборов ---
+const PANEL_BG := Color("#14191c")
+const METAL_LIGHT := Color("#7d878f")
+const METAL := Color("#4c555c")
+const METAL_DARK := Color("#2a3136")
+const SCREEN := Color("#0a1013")
+const GAUGE_SKY := Color("#22c3cc")
+const GAUGE_GROUND := Color("#474d52")
+const NAV_BLUE := Color("#3a9cff")
+
 # --- Текст ---
 const TEXT := Color("#d8e6e4")
 const TEXT_DIM := Color("#8a9a99")

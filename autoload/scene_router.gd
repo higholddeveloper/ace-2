@@ -10,6 +10,9 @@ const SCREENS: Dictionary[StringName, String] = {
 	&"boot": "res://ui/screens/boot/boot.tscn",
 	&"main_menu": "res://ui/screens/main_menu/main_menu.tscn",
 	&"placeholder": "res://ui/screens/placeholder/placeholder_screen.tscn",
+	&"mission_briefing": "res://ui/screens/mission_briefing/mission_briefing.tscn",
+	&"mission_flight": "res://scenes/mission/mission_flight.tscn",
+	&"mission_results": "res://ui/screens/mission_results/mission_results.tscn",
 	# Песочницы: тестовые сцены систем, доступны из меню в отладочной сборке.
 	&"sandbox_flight": "res://sandbox/test_flight/test_flight.tscn",
 }

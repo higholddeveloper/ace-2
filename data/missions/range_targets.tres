@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/drone_orbit.gd" id="2_orbit"]
+
+[sub_resource type="Resource" id="Orbit_1"]
+script = ExtResource("2_orbit")
+center = Vector3(0, 2100, -4500)
+radius = 2500.0
+speed = 130.0
+start_angle_deg = 90.0
+
+[sub_resource type="Resource" id="Orbit_2"]
+script = ExtResource("2_orbit")
+center = Vector3(-1500, 1800, -6000)
+radius = 2000.0
+speed = 110.0
+start_angle_deg = 270.0
+
+[sub_resource type="Resource" id="Orbit_3"]
+script = ExtResource("2_orbit")
+center = Vector3(1500, 2400, -3500)
+radius = 3000.0
+speed = 150.0
+start_angle_deg = 0.0
+
+[sub_resource type="Resource" id="Orbit_4"]
+script = ExtResource("2_orbit")
+center = Vector3(2500, 2200, -11000)
+radius = 2000.0
+speed = 140.0
+start_angle_deg = 180.0
+
+[resource]
+script = ExtResource("1_mission")
+id = &"range_targets"
+display_name = "Мишени на полигоне"
+description = "Сбить четыре дрона-мишени за четыре минуты."
+kind = 0
+order = 10
+aircraft_id = &"striker_s1"
+briefing = "Над полигоном кружат четыре дрона-мишени. Три из них видно сразу после взлёта, четвёртый летает дальше к северу: ищите его на радаре.
+
+Сбейте все четыре, пока не вышло время. Подойдёт и пушка, и снаряды: выберите цель (Tab), подведите её к центру стекла и дождитесь захвата, затем пуск (Enter).
+
+Если самолёт выбудет, задание будет провалено. Очки начисляются за каждую мишень, а при выполнении — ещё и за оставшееся время."
+time_limit = 240.0
+targets_required = 0
+drone_orbits = Array[ExtResource("2_orbit")]([SubResource("Orbit_1"), SubResource("Orbit_2"), SubResource("Orbit_3"), SubResource("Orbit_4")])
+spawn_altitude = 2000.0
+spawn_speed = 200.0
+points_per_target = 100
+points_per_second_left = 2

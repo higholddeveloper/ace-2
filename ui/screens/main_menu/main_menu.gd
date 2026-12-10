@@ -11,7 +11,7 @@ extends Control
 
 
 func _ready() -> void:
-	_connect_stub(_single_mission, "Одиночная миссия", 6, "Выбор миссии, брифинг и вылет.")
+	_single_mission.pressed.connect(func() -> void: SceneRouter.go_to(&"mission_briefing"))
 	_connect_stub(_campaign, "Кампания", 8, "Цепочка миссий с прогрессом и наградами.")
 	_connect_stub(_duel, "Дуэль 1×1", 8, "Поединок с ИИ или вторым игроком.")
 	_connect_stub(_hangar, "Ангар", 7, "Выбор самолёта и его характеристики.")

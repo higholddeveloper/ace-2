@@ -48,8 +48,8 @@ func _draw() -> void:
 	draw_circle(HORIZON_CENTER, 4.0, Palette.CAUTION)
 
 	var model := aircraft.flight_model
-	_text(Vector2(40.0, 440.0), "СКОР %d уз" % roundi(Units.ms_to_knots(model.airspeed)))
-	_text(Vector2(40.0, 470.0), "ВЫС  %d фт" % roundi(Units.m_to_feet(model.altitude)))
+	_text(Vector2(40.0, 440.0), "СКОР %d км/ч" % roundi(Units.ms_to_kmh(model.airspeed)))
+	_text(Vector2(40.0, 470.0), "ВЫС  %d м" % roundi(model.altitude))
 	_text(Vector2(300.0, 440.0), "M  %.2f" % model.mach)
 	_text(Vector2(300.0, 470.0), "G  %.1f" % model.load_factor)
 	_text(Vector2(HORIZON_CENTER.x, 62.0), "КРЕН %d°   ТАНГАЖ %d°" % [roundi(roll), roundi(pitch)],

@@ -1,0 +1,150 @@
+extends Control
+## Выбор задания и брифинг: слева список заданий из ContentRegistry (по полю order),
+## справа описание выбранного и кнопка «ВЫЛЕТ». Esc — назад в меню.
+
+var _missions: Array[MissionDefinition] = []
+var _selected: MissionDefinition
+var _list: VBoxContainer
+var _title: Label
+var _facts: Label
+var _briefing: Label
+var _launch: Button
+
+
+func _ready() -> void:
+	_collect_missions()
+	_build()
+	if _missions.is_empty():
+		_title.text = "ЗАДАНИЙ НЕТ"
+		_briefing.text = "В data/missions/ нет ни одного задания."
+		_launch.disabled = true
+		return
+	var start := _missions[0]
+	for mission in _missions:
+		if mission.id == GameSession.mission_id:
+			start = mission
+	_select(start)
+	_launch.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		SceneRouter.go_back()
+
+
+func _collect_missions() -> void:
+	for definition in ContentRegistry.get_all(&"missions"):
+		var mission := definition as MissionDefinition
+		if mission != null:
+			_missions.append(mission)
+	_missions.sort_custom(func(a: MissionDefinition, b: MissionDefinition) -> bool:
+		return a.order < b.order if a.order != b.order else String(a.id) < String(b.id))
+
+
+func _select(mission: MissionDefinition) -> void:
+	_selected = mission
+	_title.text = mission.display_name.to_upper()
+	var aircraft := ContentRegistry.get_definition(&"aircraft", mission.aircraft_id)
+	var limit := int(mission.time_limit)
+	_facts.text = "САМОЛЁТ  %s      ВРЕМЯ  %02d:%02d      МИШЕНИ  %d" % [
+			aircraft.display_name if aircraft != null else String(mission.aircraft_id),
+			limit / 60, limit % 60, mission.required_hits()]
+	_briefing.text = mission.briefing
+	for button: Button in _list.get_children():
+		button.button_pressed = button.get_meta(&"mission_id") == mission.id
+
+
+func _launch_selected() -> void:
+	if _selected == null:
+		return
+	GameSession.mission_id = _selected.id
+	GameSession.aircraft_id = _selected.aircraft_id
+	SceneRouter.go_to(&"mission_flight", {"mission_id": _selected.id})
+
+
+func _build() -> void:
+	var background := GridBackground.new()
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 160)
+	margin.add_theme_constant_override("margin_top", 100)
+	margin.add_theme_constant_override("margin_bottom", 80)
+	add_child(margin)
+
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 28)
+	margin.add_child(layout)
+
+	var header := Label.new()
+	header.text = "ЗАДАНИЯ"
+	header.theme_type_variation = &"HeaderLabel"
+	layout.add_child(header)
+
+	var columns := HBoxContainer.new()
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	columns.add_theme_constant_override("separation", 32)
+	layout.add_child(columns)
+
+	_list = VBoxContainer.new()
+	_list.custom_minimum_size = Vector2(440.0, 0.0)
+	_list.add_theme_constant_override("separation", 12)
+	columns.add_child(_list)
+	var group := ButtonGroup.new()
+	for mission in _missions:
+		var button := Button.new()
+		button.text = mission.display_name.to_upper()
+		button.theme_type_variation = &"MainMenuButton"
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.toggle_mode = true
+		button.button_group = group
+		button.set_meta(&"mission_id", mission.id)
+		button.pressed.connect(_select.bind(mission))
+		button.focus_entered.connect(_select.bind(mission))
+		_list.add_child(button)
+
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(panel)
+	var details := VBoxContainer.new()
+	details.add_theme_constant_override("separation", 20)
+	panel.add_child(details)
+
+	_title = Label.new()
+	_title.theme_type_variation = &"HeaderLabel"
+	details.add_child(_title)
+	_facts = Label.new()
+	_facts.add_theme_color_override(&"font_color", Palette.TURQUOISE)
+	details.add_child(_facts)
+	details.add_child(HSeparator.new())
+	_briefing = Label.new()
+	_briefing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_briefing.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_briefing.add_theme_font_size_override(&"font_size", 22)
+	details.add_child(_briefing)
+
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 16)
+	details.add_child(buttons)
+	var back := Button.new()
+	back.text = "НАЗАД"
+	back.pressed.connect(SceneRouter.go_back)
+	buttons.add_child(back)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	buttons.add_child(spacer)
+	_launch = Button.new()
+	_launch.text = "ВЫЛЕТ"
+	_launch.theme_type_variation = &"MainMenuButton"
+	_launch.pressed.connect(_launch_selected)
+	buttons.add_child(_launch)
+
+	var hint := Label.new()
+	hint.text = "Enter — вылет      Esc — назад"
+	hint.theme_type_variation = &"DimLabel"
+	layout.add_child(hint)

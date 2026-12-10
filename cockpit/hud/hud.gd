@@ -2,6 +2,11 @@ class_name Hud
 extends Control
 ## HUD пилота: ленты скорости и высоты, лента курса, шкала тангажа, вектор скорости,
 ## перегрузка, угол атаки, режим двигателя, радиовысота и предупреждения.
+## Два режима. Вид из-за самолёта — HUD на весь экран. Вид из кабины — HUD только в окне
+## фонаря (window_rect_source) и в сокращённом виде, как на эскизе: шкала курса, скорость
+## и высота в рамках, маркеры целей и точек; остальное показывают приборы панели.
+## В задании (есть MissionRunner в группе) — цель задания и время вверху слева в полном
+## режиме и крупная надпись с итогом в обоих режимах.
 ## Шкала тангажа и маркеры привязаны к миру и проецируются активной камерой, поэтому
 ## индикация верна и из кабины, и в виде из-за самолёта. Свечение — второй, широкий и
 ## бледный проход под каждой линией и надписью.
@@ -16,11 +21,22 @@ const TAPE_HALF_HEIGHT := 130.0
 const TAPE_OFFSET := 330.0
 const GLOW_ALPHA := 0.16
 const GLOW_WIDTH := 4.0
+## Окно фонаря: шкала курса и рамки скорости и высоты (пиксели от центра окна).
+const WINDOW_HEADING_Y := 66.0
+const WINDOW_HEADING_HALF_WIDTH := 336.0
+const WINDOW_HEADING_SPAN_DEG := 45.0
+const WINDOW_WARNING_LINES := 2
+const WINDOW_WARNING_BOTTOM := 34.0
+const WINDOW_BOX_OFFSET := Vector2(497.0, 20.0)
 
 @export var aircraft: Aircraft
 @export var camera: Camera3D
+## Источник прямоугольника окна в координатах экрана (Callable без аргументов → Rect2).
+## Пустой — HUD на весь экран.
+var window_rect_source: Callable = Callable()
 
 var _font: Font
+var _windowed: bool = false
 
 
 func _ready() -> void:
@@ -30,6 +46,18 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if window_rect_source.is_valid():
+		var rect: Rect2 = window_rect_source.call()
+		if not _windowed:
+			_windowed = true
+			set_anchors_preset(Control.PRESET_TOP_LEFT)
+			clip_contents = true
+		position = rect.position
+		size = rect.size
+	elif _windowed:
+		_windowed = false
+		clip_contents = false
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	queue_redraw()
 
 
@@ -42,28 +70,41 @@ func _draw() -> void:
 	var heading := fposmod(rad_to_deg(atan2(forward.x, -forward.z)), 360.0)
 	var pitch := rad_to_deg(asin(clampf(forward.y, -1.0, 1.0)))
 	var color := Palette.TURQUOISE_BRIGHT if aircraft.alive else Palette.DANGER
+	var speed_kmh := Units.ms_to_kmh(model.airspeed)
+	var altitude := model.altitude
+
+	if _windowed:
+		_draw_flight_path_marker(color)
+		_draw_window_heading(center, heading, color)
+		_draw_readout_box(center + Vector2(-WINDOW_BOX_OFFSET.x, WINDOW_BOX_OFFSET.y), "%d" % roundi(speed_kmh), color, true)
+		_draw_readout_box(center + WINDOW_BOX_OFFSET, "%d" % roundi(altitude), color, true)
+		_draw_targets(color)
+		_draw_checkpoint()
+		_draw_window_warnings()
+		_draw_mission_banner()
+		return
 
 	_draw_ladder(heading, pitch, color)
 	_draw_flight_path_marker(color)
 	_draw_heading_tape(center, heading, color)
 
-	var speed_knots := Units.ms_to_knots(model.airspeed)
-	var altitude_feet := Units.m_to_feet(model.altitude)
-	_draw_tape(Vector2(center.x - TAPE_OFFSET, center.y), speed_knots, 20.0, 5, 3.0, 1.0, color)
-	_draw_tape(Vector2(center.x + TAPE_OFFSET, center.y), altitude_feet, 100.0, 5, 0.25, -1.0, color)
-	_draw_readout_box(Vector2(center.x - TAPE_OFFSET - 70.0, center.y), "%d" % roundi(speed_knots), color)
-	_draw_readout_box(Vector2(center.x + TAPE_OFFSET + 70.0, center.y), "%d" % roundi(altitude_feet), color)
+	_draw_tape(Vector2(center.x - TAPE_OFFSET, center.y), speed_kmh, 50.0, 2, 1.1, 1.0, color)
+	_draw_tape(Vector2(center.x + TAPE_OFFSET, center.y), altitude, 50.0, 4, 0.8, -1.0, color)
+	_draw_readout_box(Vector2(center.x - TAPE_OFFSET - 70.0, center.y), "%d" % roundi(speed_kmh), color)
+	_draw_readout_box(Vector2(center.x + TAPE_OFFSET + 70.0, center.y), "%d" % roundi(altitude), color)
 	_text(Vector2(center.x - TAPE_OFFSET, center.y - TAPE_HALF_HEIGHT - 14.0), "M %.2f" % model.mach, HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE + 2, color)
 	var radar_altitude := aircraft.warning_system.radar_altitude
 	if is_finite(radar_altitude) and radar_altitude < 1500.0:
 		_text(Vector2(center.x + TAPE_OFFSET, center.y - TAPE_HALF_HEIGHT - 14.0),
-				"Р %d" % roundi(Units.m_to_feet(radar_altitude)), HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE + 2, color)
+				"Р %d" % roundi(radar_altitude), HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE + 2, color)
 
 	_draw_status_block(model, color)
 	_draw_targets(color)
 	_draw_checkpoint()
 	_draw_weapons_block(color)
 	_draw_warnings(center)
+	_draw_mission_objective()
+	_draw_mission_banner()
 
 
 # --- Шкала тангажа и маркеры ---
@@ -84,6 +125,11 @@ func _draw_ladder(heading: float, pitch: float, color: Color) -> void:
 			_text(right + Vector2(8.0, 6.0), str(absi(elevation)), HORIZONTAL_ALIGNMENT_LEFT, SMALL_FONT_SIZE, line_color)
 
 
+## Мировая точка → координаты внутри HUD (в оконном режиме HUD сдвинут к стеклу).
+func _screen(world_point: Vector3) -> Vector2:
+	return camera.unproject_position(world_point) - global_position
+
+
 ## Точка на экране для направления «азимут, угол места» (в градусах). x < 0 — позади камеры.
 func _project(azimuth_deg: float, elevation_deg: float) -> Vector2:
 	var azimuth := deg_to_rad(azimuth_deg)
@@ -92,7 +138,7 @@ func _project(azimuth_deg: float, elevation_deg: float) -> Vector2:
 	var world_point := camera.global_position + direction * 1000.0
 	if camera.is_position_behind(world_point):
 		return Vector2(-1.0, -1.0)
-	return camera.unproject_position(world_point)
+	return _screen(world_point)
 
 
 func _draw_flight_path_marker(color: Color) -> void:
@@ -102,7 +148,7 @@ func _draw_flight_path_marker(color: Color) -> void:
 		return
 	var point := origin + velocity.normalized() * 2000.0
 	if not camera.is_position_behind(point):
-		var at := camera.unproject_position(point)
+		var at := _screen(point)
 		var radius := 12.0
 		draw_arc(at, radius, 0.0, TAU, 32, Color(color, GLOW_ALPHA), 2.0 + GLOW_WIDTH, true)
 		draw_arc(at, radius, 0.0, TAU, 32, color, 2.0, true)
@@ -111,7 +157,7 @@ func _draw_flight_path_marker(color: Color) -> void:
 		_line(at + Vector2(0.0, -radius * 1.8), at + Vector2(0.0, -radius), color, 2.0)
 	var nose := origin - aircraft.global_transform.basis.z * 2000.0
 	if not camera.is_position_behind(nose):
-		var nose_screen := camera.unproject_position(nose)
+		var nose_screen := _screen(nose)
 		_line(nose_screen + Vector2(-9.0, 0.0), nose_screen + Vector2(9.0, 0.0), Color(color, 0.7), 2.0)
 		_line(nose_screen + Vector2(0.0, -9.0), nose_screen + Vector2(0.0, 9.0), Color(color, 0.7), 2.0)
 
@@ -137,12 +183,42 @@ func _draw_tape(at: Vector2, value: float, step: float, label_every: int,
 			_text(Vector2(at.x - direction * 8.0, y + 6.0), str(roundi(float(tick) * step)), align, SMALL_FONT_SIZE, Color(color, 0.8))
 
 
-func _draw_readout_box(at: Vector2, value: String, color: Color) -> void:
-	var box := Rect2(at - Vector2(54.0, 18.0), Vector2(108.0, 36.0))
+func _draw_readout_box(at: Vector2, value: String, color: Color, large: bool = false) -> void:
+	var half := Vector2(67.0, 30.0) if large else Vector2(54.0, 18.0)
+	var box := Rect2(at - half, half * 2.0)
 	draw_rect(Rect2(box.position, box.size), Color(Palette.BG_DEEP, 0.55))
 	draw_rect(box, Color(color, GLOW_ALPHA), false, 2.0 + GLOW_WIDTH)
 	draw_rect(box, color, false, 2.0)
-	_text(at + Vector2(0.0, 8.0), value, HORIZONTAL_ALIGNMENT_CENTER, FONT_SIZE + 2, color)
+	if large:
+		_text(at + Vector2(0.0, 14.0), value, HORIZONTAL_ALIGNMENT_CENTER, 40, color)
+	else:
+		_text(at + Vector2(0.0, 8.0), value, HORIZONTAL_ALIGNMENT_CENTER, FONT_SIZE + 2, color)
+
+
+## Шкала курса в окне фонаря, как на эскизе: трёхзначные метки через 15°, риски через 5°.
+## Подписи белые с тёмной обводкой, чтобы читались на светлом небе.
+func _draw_window_heading(center: Vector2, heading: float, color: Color) -> void:
+	var base := Vector2(center.x, WINDOW_HEADING_Y)
+	var pixels_per_degree := WINDOW_HEADING_HALF_WIDTH / WINDOW_HEADING_SPAN_DEG
+	var shadow := Color(Palette.BG_DEEP, 0.55)
+	draw_line(base + Vector2(-WINDOW_HEADING_HALF_WIDTH, 0.0), base + Vector2(WINDOW_HEADING_HALF_WIDTH, 0.0), shadow, 6.0)
+	draw_line(base + Vector2(-WINDOW_HEADING_HALF_WIDTH, 0.0), base + Vector2(WINDOW_HEADING_HALF_WIDTH, 0.0), Color.WHITE, 2.0)
+	var first := int(floor((heading - WINDOW_HEADING_SPAN_DEG) / 5.0)) * 5
+	for degrees in range(first, first + int(WINDOW_HEADING_SPAN_DEG * 2.0) + 10, 5):
+		var x := base.x + (float(degrees) - heading) * pixels_per_degree
+		if absf(x - base.x) > WINDOW_HEADING_HALF_WIDTH + 0.5:
+			continue
+		var wrapped := posmod(degrees, 360)
+		var major := wrapped % 15 == 0
+		var tick := 16.0 if major else 8.0
+		draw_line(Vector2(x, base.y), Vector2(x, base.y - tick), shadow, 5.0)
+		draw_line(Vector2(x, base.y), Vector2(x, base.y - tick), Color.WHITE, 2.0)
+		if major:
+			var label_origin := Vector2(x - 60.0, base.y - 26.0)
+			draw_string_outline(_font, label_origin, "%03d" % wrapped, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 28, 6, shadow)
+			draw_string(_font, label_origin, "%03d" % wrapped, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 28, Color.WHITE)
+	# Указатель текущего курса под шкалой.
+	draw_colored_polygon(PackedVector2Array([base + Vector2(0.0, 4.0), base + Vector2(-9.0, 18.0), base + Vector2(9.0, 18.0)]), color)
 
 
 func _draw_heading_tape(center: Vector2, heading: float, color: Color) -> void:
@@ -213,7 +289,7 @@ func _draw_targets(color: Color) -> void:
 		if camera.is_position_behind(position):
 			continue
 		var distance := origin.distance_to(position)
-		var screen := camera.unproject_position(position)
+		var screen := _screen(position)
 		if target == weapons.designated:
 			var locked := weapons.locked
 			var box_color := Palette.OK if locked else Palette.CAUTION
@@ -225,7 +301,7 @@ func _draw_targets(color: Color) -> void:
 				_text(screen + Vector2(0.0, -half - 10.0), "ЗАХВАТ", HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, box_color)
 			var lead: Variant = weapons.lead_point() if distance < 2500.0 else null
 			if lead != null and not camera.is_position_behind(lead as Vector3):
-				var pipper := camera.unproject_position(lead as Vector3)
+				var pipper := _screen(lead as Vector3)
 				draw_arc(pipper, 18.0, 0.0, TAU, 32, Color(Palette.CAUTION, GLOW_ALPHA), 2.0 + GLOW_WIDTH, true)
 				draw_arc(pipper, 18.0, 0.0, TAU, 32, Palette.CAUTION, 2.0, true)
 				draw_circle(pipper, 2.0, Palette.CAUTION)
@@ -241,8 +317,8 @@ func _draw_select_cone(color: Color) -> void:
 	var origin := aircraft.global_position
 	if camera.is_position_behind(origin + forward * 2000.0) or camera.is_position_behind(origin + edge * 2000.0):
 		return
-	var center := camera.unproject_position(origin + forward * 2000.0)
-	var radius := center.distance_to(camera.unproject_position(origin + edge * 2000.0))
+	var center := _screen(origin + forward * 2000.0)
+	var radius := center.distance_to(_screen(origin + edge * 2000.0))
 	draw_arc(center, radius, 0.0, TAU, 64, Color(color, 0.18), 1.5, true)
 
 
@@ -270,7 +346,7 @@ func _draw_checkpoint() -> void:
 	var margin := 90.0
 	var safe_area := Rect2(Vector2(margin, margin), size - Vector2(margin, margin) * 2.0)
 	if not camera.is_position_behind(position):
-		var screen := camera.unproject_position(position)
+		var screen := _screen(position)
 		if safe_area.has_point(screen):
 			var half := 16.0
 			_line(screen + Vector2(0.0, -half), screen + Vector2(half, 0.0), color, 2.0)
@@ -319,7 +395,7 @@ func _draw_warnings(center: Vector2) -> void:
 	var lines: Array[String] = []
 	var colors: Array[Color] = []
 	if not aircraft.alive:
-		lines.append("САМОЛЁТ ПОТЕРЯН — повторный вылет через несколько секунд")
+		lines.append("САМОЛЁТ ВЫБЫЛ" if _mission() != null else "САМОЛЁТ ВЫБЫЛ — повторный вылет через несколько секунд")
 		colors.append(Palette.DANGER)
 	else:
 		var flash_on := (Time.get_ticks_msec() / 250) % 2 == 0
@@ -334,6 +410,69 @@ func _draw_warnings(center: Vector2) -> void:
 			colors.append(Palette.alert_color(level as Palette.Alert))
 	for index in mini(lines.size(), 3):
 		_text(Vector2(center.x, center.y + 96.0 + index * 34.0), lines[index], HORIZONTAL_ALIGNMENT_CENTER, FONT_SIZE + 4, colors[index])
+
+
+## В окне фонаря предупреждения идут внизу стекла, не больше двух строк:
+## полный список и счётчики показывает экран сообщений на панели.
+func _draw_window_warnings() -> void:
+	var lines: Array[String] = []
+	var colors: Array[Color] = []
+	if not aircraft.alive:
+		lines.append("САМОЛЁТ ВЫБЫЛ — повторный вылет через несколько секунд")
+		colors.append(Palette.DANGER)
+	else:
+		var flash_on := (Time.get_ticks_msec() / 250) % 2 == 0
+		for warning_id in aircraft.warning_system.sorted_active():
+			var level := aircraft.warning_system.active[warning_id]
+			if level < Palette.Alert.CAUTION:
+				continue
+			lines.append(aircraft.warning_system.text_for(warning_id) if level < Palette.Alert.WARNING or flash_on else "")
+			colors.append(Palette.alert_color(level as Palette.Alert))
+	var count := mini(lines.size(), WINDOW_WARNING_LINES)
+	for index in count:
+		var y := size.y - WINDOW_WARNING_BOTTOM - (count - 1 - index) * 32.0
+		_text(Vector2(size.x * 0.5, y), lines[index], HORIZONTAL_ALIGNMENT_CENTER, FONT_SIZE + 4, colors[index])
+
+
+# --- Задание ---
+
+func _mission() -> MissionRunner:
+	return get_tree().get_first_node_in_group(MissionRunner.GROUP) as MissionRunner
+
+
+## Цель задания и оставшееся время, вверху слева (в кабине это показывает панель).
+func _draw_mission_objective() -> void:
+	var runner := _mission()
+	if runner == null or runner.definition == null:
+		return
+	var seconds := ceili(runner.time_left())
+	var time_color := Palette.DANGER if seconds <= 10 else (Palette.CAUTION if seconds <= 30 else Palette.TURQUOISE_BRIGHT)
+	# Подложка: на светлом небе бирюзовый текст без неё почти не читается.
+	draw_rect(Rect2(12.0, 22.0, 320.0, 104.0), Color(Palette.BG_DEEP, 0.55))
+	_text(Vector2(24.0, 48.0), runner.definition.display_name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, SMALL_FONT_SIZE, Palette.TURQUOISE)
+	_text(Vector2(24.0, 80.0), runner.objective_text(), HORIZONTAL_ALIGNMENT_LEFT, FONT_SIZE, Palette.TURQUOISE_BRIGHT)
+	_text(Vector2(24.0, 112.0), "ВРЕМЯ  %02d:%02d" % [seconds / 60, seconds % 60], HORIZONTAL_ALIGNMENT_LEFT, FONT_SIZE, time_color)
+
+
+## Итог задания крупно по центру: выполнено (зелёным) или нет (красным) и причина.
+func _draw_mission_banner() -> void:
+	var runner := _mission()
+	if runner == null or not runner.is_finished():
+		return
+	var color := Palette.OK if runner.state == MissionRunner.State.SUCCESS else Palette.DANGER
+	var y := size.y * 0.38
+	var plate := Rect2(0.0, y - 62.0, size.x, 112.0)
+	draw_rect(plate, Color(Palette.BG_DEEP, 0.55))
+	_banner_line(y, runner.banner_text(), 44, color)
+	_banner_line(y + 38.0, MissionRunner.fail_reason_text(runner.fail_reason), FONT_SIZE, color)
+
+
+func _banner_line(y: float, value: String, font_size: int, color: Color) -> void:
+	if value.is_empty():
+		return
+	var origin := Vector2(0.0, y)
+	draw_string_outline(_font, origin, value, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, 6, Color(color, GLOW_ALPHA))
+	draw_string(_font, origin, value, HORIZONTAL_ALIGNMENT_CENTER, size.x, font_size, color)
 
 
 # --- Рисование со свечением ---
