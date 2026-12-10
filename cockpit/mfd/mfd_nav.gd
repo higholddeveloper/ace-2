@@ -68,6 +68,8 @@ func _draw() -> void:
 		draw_circle(origin_screen, 5.0, Palette.CAUTION)
 		_text(origin_screen + Vector2(8.0, 5.0), "БАЗА", HORIZONTAL_ALIGNMENT_LEFT, Palette.CAUTION, 14)
 
+	_draw_route(position, heading, pixels_per_meter, frame)
+
 	# Самолёт всегда в центре и смотрит вверх.
 	draw_colored_polygon(PackedVector2Array([
 		MAP_CENTER + Vector2(0.0, -12.0), MAP_CENTER + Vector2(8.0, 10.0),
@@ -79,6 +81,37 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_RIGHT, Palette.TEXT_DIM, 14)
 	_text(Vector2(256.0, 62.0), "КУРС %03d°   КМ %.1f" % [posmod(roundi(rad_to_deg(heading)), 360), position.length() / 1000.0],
 			HORIZONTAL_ALIGNMENT_CENTER, Palette.TEXT_DIM, 16)
+
+
+## Контрольные точки: пройденные тусклые, активная жёлтая с линией от самолёта, ждущие контурные.
+func _draw_route(position: Vector2, heading: float, pixels_per_meter: float, frame: Rect2) -> void:
+	var route := get_tree().get_first_node_in_group(CheckpointRoute.GROUP) as CheckpointRoute
+	if route == null:
+		return
+	for index in route.points.size():
+		var point := route.points[index]
+		var world := Vector2(point.global_position.x, point.global_position.z)
+		var screen := _clamp_to_frame(_to_screen(world, position, heading, pixels_per_meter), frame)
+		var radius_px := maxf(point.radius * pixels_per_meter, 5.0)
+		match point.state:
+			Checkpoint.State.ACTIVE:
+				draw_line(MAP_CENTER, screen, Color(Palette.CAUTION, 0.7), 1.5)
+				draw_arc(screen, radius_px, 0.0, TAU, 24, Palette.CAUTION, 2.0, true)
+				_text(screen + Vector2(radius_px + 4.0, 5.0), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, Palette.CAUTION, 14)
+			Checkpoint.State.DONE:
+				draw_arc(screen, radius_px, 0.0, TAU, 24, Color(Palette.OK, 0.5), 1.5, true)
+			_:
+				draw_arc(screen, radius_px, 0.0, TAU, 24, Color(Palette.TURQUOISE, 0.8), 1.5, true)
+				_text(screen + Vector2(radius_px + 4.0, 5.0), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, Palette.TEXT_DIM, 14)
+
+
+## Точка за краем карты прижимается к рамке по направлению от центра.
+func _clamp_to_frame(screen: Vector2, frame: Rect2) -> Vector2:
+	if frame.has_point(screen):
+		return screen
+	var offset := screen - MAP_CENTER
+	var factor := MAP_HALF_SIZE / maxf(absf(offset.x), absf(offset.y))
+	return MAP_CENTER + offset * factor * 0.97
 
 
 ## Мировая точка (x, z) → точка на карте: самолёт в центре, курс вверх.

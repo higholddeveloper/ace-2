@@ -61,6 +61,7 @@ func _draw() -> void:
 
 	_draw_status_block(model, color)
 	_draw_targets(color)
+	_draw_checkpoint()
 	_draw_weapons_block(color)
 	_draw_warnings(center)
 
@@ -252,6 +253,42 @@ func _corner_box(at: Vector2, half: float, color: Color) -> void:
 			var corner := at + Vector2(sx * half, sy * half)
 			_line(corner, corner + Vector2(-sx * arm, 0.0), color, 2.0)
 			_line(corner, corner + Vector2(0.0, -sy * arm), color, 2.0)
+
+
+## Следующая контрольная точка: ромб на экране или стрелка у края, если точка вне кадра.
+func _draw_checkpoint() -> void:
+	if not aircraft.alive:
+		return
+	var route := get_tree().get_first_node_in_group(CheckpointRoute.GROUP) as CheckpointRoute
+	if route == null or route.is_complete():
+		return
+	var point := route.active()
+	var position := point.global_position
+	var distance := aircraft.global_position.distance_to(position)
+	var color := Palette.CAUTION
+	var label := "ТОЧКА %d/%d  %.1f км" % [route.reached_count() + 1, route.point_count(), distance / 1000.0]
+	var margin := 90.0
+	var safe_area := Rect2(Vector2(margin, margin), size - Vector2(margin, margin) * 2.0)
+	if not camera.is_position_behind(position):
+		var screen := camera.unproject_position(position)
+		if safe_area.has_point(screen):
+			var half := 16.0
+			_line(screen + Vector2(0.0, -half), screen + Vector2(half, 0.0), color, 2.0)
+			_line(screen + Vector2(half, 0.0), screen + Vector2(0.0, half), color, 2.0)
+			_line(screen + Vector2(0.0, half), screen + Vector2(-half, 0.0), color, 2.0)
+			_line(screen + Vector2(-half, 0.0), screen + Vector2(0.0, -half), color, 2.0)
+			_text(screen + Vector2(0.0, half + 22.0), label, HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, color)
+			return
+	# Точка вне кадра или позади: стрелка у края экрана в её сторону.
+	var local := camera.global_transform.affine_inverse() * position
+	var direction := Vector2(local.x, -local.y)
+	direction = Vector2.UP if direction.length() < 0.001 else direction.normalized()
+	var at := size * 0.5 + Vector2(direction.x * size.x * 0.36, direction.y * size.y * 0.36)
+	var side := direction.orthogonal()
+	_line(at + direction * 18.0, at - direction * 10.0 + side * 12.0, color, 2.0)
+	_line(at + direction * 18.0, at - direction * 10.0 - side * 12.0, color, 2.0)
+	_line(at - direction * 10.0 + side * 12.0, at - direction * 10.0 - side * 12.0, color, 2.0)
+	_text(at + Vector2(0.0, 40.0 if direction.y < 0.0 else -26.0), label, HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, color)
 
 
 func _draw_weapons_block(color: Color) -> void:

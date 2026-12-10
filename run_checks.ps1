@@ -12,13 +12,15 @@
   powershell -ExecutionPolicy Bypass -File .\run_checks.ps1 -Godot "C:\путь\Godot_v4.7.2-stable_win64_console.exe"
 Путь можно один раз задать переменной окружения:  $env:GODOT = "C:\путь\...console.exe"
 Показать полный вывод каждой проверки:  добавьте -ShowOutput
+Не обновлять кэш Godot перед проверками:  добавьте -SkipImport
 Код возврата скрипта: 0 = всё прошло, 1 = есть провалы, 2 = не найден Godot.
 #>
 param(
     [string]$Godot = $env:GODOT,
     [string]$Root = (Get-Location).Path,
     [int]$TimeoutSec = 300,
-    [switch]$ShowOutput
+    [switch]$ShowOutput,
+    [switch]$SkipImport
 )
 
 $ErrorActionPreference = 'Continue'
@@ -36,6 +38,12 @@ $scenes = Get-ChildItem -Path (Join-Path $Root 'tools') -Filter 'check_*.tscn' -
 if (-not $scenes) {
     Write-Host 'В tools\ не найдено ни одной check_*.tscn.' -ForegroundColor Red
     exit 2
+}
+
+# Новые class_name и файлы видны проверкам только после обновления кэша Godot.
+if (-not $SkipImport) {
+    Write-Host 'Обновление кэша Godot (--import)...' -ForegroundColor DarkGray
+    & $Godot --headless --path $Root --import 2>&1 | Out-Null
 }
 
 $results = @()

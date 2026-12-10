@@ -123,7 +123,7 @@ func lead_point() -> Variant:
 func _physics_process(delta: float) -> void:
 	var control := aircraft.control_input
 	if not aircraft.alive:
-		_was_firing = false
+		_end_burst()
 		return
 	if _registry == null:
 		_registry = TargetRegistry.find(self)
@@ -221,11 +221,12 @@ func _update_gun(delta: float, firing: bool) -> void:
 	if gun_definition == null or _gun == null:
 		return
 	if not firing or gun_ammo <= 0:
-		_was_firing = false
+		_end_burst()
 		_gun_budget = 0.0
 		return
 	if not _was_firing:
 		_was_firing = true
+		EventBus.gun_started.emit(aircraft)
 		EventBus.weapon_fired.emit(aircraft, gun_definition.id)
 	_gun_budget += gun_definition.fire_rate * delta
 	var transform := aircraft.global_transform
@@ -237,6 +238,18 @@ func _update_gun(delta: float, firing: bool) -> void:
 		direction = (direction + transform.basis.x * randf_range(-spread, spread) \
 				+ transform.basis.y * randf_range(-spread, spread)).normalized()
 		_gun.fire_round(transform * GUN_OFFSET, aircraft.linear_velocity + direction * gun_definition.muzzle_velocity)
+
+
+## Закрывает очередь и сообщает звуку. Вызывается и при удалении узла, чтобы звук пушки
+## не остался включённым, если самолёт убрали посреди очереди.
+func _end_burst() -> void:
+	if _was_firing:
+		_was_firing = false
+		EventBus.gun_stopped.emit(aircraft)
+
+
+func _exit_tree() -> void:
+	_end_burst()
 
 
 func _launch_projectile() -> void:

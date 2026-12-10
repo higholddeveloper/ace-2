@@ -1,10 +1,11 @@
 class_name Effects
 extends RefCounted
 ## Простые визуальные эффекты боя: взрыв и искры попадания. Эффекты создаются как отдельные
-## узлы в корне текущей сцены и сами удаляются; настоящие частицы и звук придут на этапе 9.
+## узлы в корне текущей сцены и сами удаляются; звук делает AudioManager по сигналу EventBus.impact, настоящие частицы придут позже.
 
 
 static func explosion(context: Node, position: Vector3, radius: float) -> void:
+	EventBus.impact.emit(position, &"explosion")
 	var root := _effects_root(context)
 	if root == null:
 		return
@@ -41,6 +42,7 @@ static func explosion(context: Node, position: Vector3, radius: float) -> void:
 
 
 static func spark(context: Node, position: Vector3) -> void:
+	EventBus.impact.emit(position, &"spark")
 	var root := _effects_root(context)
 	if root == null:
 		return

@@ -18,6 +18,14 @@ const DRONE_ORBITS: Array = [
 	[Vector3(0.0, 3000.0, -28000.0), 3000.0, 200.0, PI * 0.5],
 ]
 
+## Контрольные точки: [позиция, поворот кольца вокруг вертикали в градусах].
+const ROUTE_POINTS: Array = [
+	[Vector3(0.0, 2000.0, -2500.0), 0.0],
+	[Vector3(1800.0, 2000.0, -5500.0), 20.0],
+	[Vector3(0.0, 1800.0, -9000.0), -25.0],
+	[Vector3(-2500.0, 1800.0, -6500.0), 60.0],
+]
+
 var aircraft_id: StringName = DEFAULT_AIRCRAFT_ID
 
 var _aircraft: Aircraft
@@ -26,6 +34,7 @@ var _cockpit: Cockpit
 var _hud: Hud
 var _in_cockpit: bool = false
 var _respawn_timer: SceneTreeTimer
+var _route: CheckpointRoute
 
 
 func setup(params: Dictionary) -> void:
@@ -72,6 +81,7 @@ func _ready() -> void:
 		_cockpit.aircraft = _aircraft
 		_aircraft.add_child(_cockpit)
 
+	_build_route()
 	_spawn()
 	_set_view(_cockpit != null)
 	for index in DRONE_ORBITS.size():
@@ -123,6 +133,17 @@ func _spawn() -> void:
 	var spawn_transform := Transform3D(Basis.IDENTITY, Vector3(0.0, altitude, 0.0))
 	_aircraft.launch(spawn_transform, speed)
 	_camera.snap()
+	if _route != null:
+		_route.start(_aircraft)
+
+
+## Маршрут для тренировки: четыре точки с плавными поворотами, первая прямо по курсу.
+func _build_route() -> void:
+	_route = CheckpointRoute.new()
+	_route.name = "CheckpointRoute"
+	add_child(_route)
+	for entry: Array in ROUTE_POINTS:
+		_route.add_point(entry[0] as Vector3, 300.0, entry[1] as float)
 
 
 ## Вид из кабины или из-за самолёта; HUD проецируется активной камерой.

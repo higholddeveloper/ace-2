@@ -1,8 +1,11 @@
 extends Node
-## Музыка с плавной сменой треков, звуки интерфейса и тональные сигналы предупреждений кабины.
-## Сигналы слушают EventBus: звучит самое важное из активных предупреждений (уровень, затем
+## Музыка с плавной сменой треков, звуки интерфейса, тональные сигналы предупреждений кабины
+## и звуки боя (очередь пушки, пуск снаряда, захват цели, взрыв, искры попадания).
+## Сигналы слушает EventBus: из предупреждений звучит самое важное из активных (уровень, затем
 ## порядок появления), остальные ждут своей очереди. Уровень ADVISORY молчит.
-## Громкость шин задаёт Settings; шины описаны в default_bus_layout.tres.
+## Все звуки боя синтезируются в коде при запуске (внешних файлов нет); зерно шума фиксировано,
+## поэтому звук одинаков при каждом запуске. Громкость шин задаёт Settings; шины описаны в
+## default_bus_layout.tres.
 
 const MUSIC_BUS := &"Music"
 const UI_BUS := &"UI"
@@ -11,6 +14,16 @@ const UI_VOICES := 4
 const SILENT_DB := -60.0
 const SAMPLE_RATE := 22050
 const WARNING_VOLUME_DB := -8.0
+const SFX_BUS := &"SFX"
+const SFX_VOICES := 4
+const SFX_IDS: Array[StringName] = [&"gun_loop", &"launch", &"explosion", &"spark", &"lock_on", &"lock_lost"]
+const MAX_WORLD_SOUNDS := 10  ## одновременно звучащих звуков в точках мира
+const SPARK_MIN_INTERVAL_MSEC := 60  ## искры попадания чаще не озвучиваются
+const GUN_PULSE_RATE := 25.0  ## условный ритм звука пушки, имп/с (не равен темпу стрельбы)
+const GUN_PULSES := 4
+const GUN_VOLUME_DB := -8.0
+const GUN_FADE_OUT := 0.05
+const SYNTH_SEED := 20261210
 
 ## Рисунок сигнала: пары (частота Гц, длительность с); частота 0 — пауза. Рисунок повторяется.
 const TONE_PATTERNS: Dictionary[StringName, Array] = {
@@ -35,6 +48,17 @@ var _active_music: int = 0
 var _ui_players: Array[AudioStreamPlayer] = []
 var _next_ui: int = 0
 
+var _sfx_streams: Dictionary[StringName, AudioStreamWAV] = {}
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _next_sfx: int = 0
+var _gun_player: AudioStreamPlayer
+var _gun_tween: Tween
+var _gun_sources: int = 0  # сколько самолётов сейчас ведут очередь
+var _world_sounds: int = 0
+var _last_spark_msec: int = -SPARK_MIN_INTERVAL_MSEC
+## Последний озвученный эффект (для автопроверок).
+var last_sfx: StringName = &""
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -44,8 +68,20 @@ func _ready() -> void:
 		_ui_players.append(_make_player(UI_BUS, "Ui%d" % i))
 	_warning_player = _make_player(WARNING_BUS, "Warning")
 	_warning_player.volume_db = WARNING_VOLUME_DB
+	_gun_player = _make_player(SFX_BUS, "Gun")
+	_gun_player.volume_db = GUN_VOLUME_DB
+	for i: int in range(SFX_VOICES):
+		_sfx_players.append(_make_player(SFX_BUS, "Sfx%d" % i))
+	for id: StringName in SFX_IDS:
+		sfx_stream(id)  # строим заранее, чтобы первый взрыв не подвесил кадр
 	EventBus.warning_raised.connect(_on_warning_raised)
 	EventBus.warning_cleared.connect(_on_warning_cleared)
+	EventBus.gun_started.connect(_on_gun_started)
+	EventBus.gun_stopped.connect(_on_gun_stopped)
+	EventBus.projectile_launched.connect(_on_projectile_launched)
+	EventBus.lock_acquired.connect(_on_lock_acquired)
+	EventBus.lock_lost.connect(_on_lock_lost)
+	EventBus.impact.connect(_on_impact)
 
 
 func play_music(stream: AudioStream, fade_time: float = 1.5) -> void:
@@ -71,6 +107,109 @@ func play_ui(stream: AudioStream, volume_db: float = 0.0) -> void:
 	player.stream = stream
 	player.volume_db = volume_db
 	player.play()
+
+
+## Звук боя по идентификатору (см. SFX_IDS); строится при первом обращении и кэшируется.
+func sfx_stream(id: StringName) -> AudioStreamWAV:
+	if not _sfx_streams.has(id):
+		_sfx_streams[id] = _build_sfx(id)
+	return _sfx_streams[id]
+
+
+func gun_is_sounding() -> bool:
+	return _gun_sources > 0
+
+
+func is_gun_playing() -> bool:
+	return _gun_player.playing
+
+
+func world_sound_count() -> int:
+	return _world_sounds
+
+
+# Пока AI-пилотов нет, все сигналы боя исходят от самолёта игрока и звучат без привязки к месту.
+# На этапе 6 звуки чужих самолётов нужно будет озвучивать в их точке (AudioStreamPlayer3D).
+
+func _on_gun_started(_shooter: Node3D) -> void:
+	_gun_sources += 1
+	if _gun_tween != null:
+		_gun_tween.kill()
+		_gun_tween = null
+	_gun_player.volume_db = GUN_VOLUME_DB
+	if not _gun_player.playing:
+		_gun_player.stream = sfx_stream(&"gun_loop")
+		_gun_player.play()
+	last_sfx = &"gun_loop"
+
+
+func _on_gun_stopped(_shooter: Node3D) -> void:
+	_gun_sources = maxi(_gun_sources - 1, 0)
+	if _gun_sources > 0 or not _gun_player.playing:
+		return
+	# Короткий спад вместо резкой остановки, чтобы не было щелчка.
+	_gun_tween = create_tween()
+	_gun_tween.tween_property(_gun_player, "volume_db", SILENT_DB, GUN_FADE_OUT)
+	_gun_tween.tween_callback(_gun_player.stop)
+
+
+func _on_projectile_launched(_projectile: Node3D, _target: Node3D) -> void:
+	_play_sfx(&"launch", -2.0)
+
+
+func _on_lock_acquired(_owner: Node3D, _target: Node3D) -> void:
+	_play_sfx(&"lock_on", -6.0)
+
+
+func _on_lock_lost(_owner: Node3D) -> void:
+	_play_sfx(&"lock_lost", -8.0)
+
+
+func _on_impact(position: Vector3, kind: StringName) -> void:
+	match kind:
+		&"explosion":
+			_play_at(&"explosion", position, 4.0, 300.0, 9000.0)
+		&"spark":
+			var now := Time.get_ticks_msec()
+			if now - _last_spark_msec < SPARK_MIN_INTERVAL_MSEC:
+				return
+			_last_spark_msec = now
+			_play_at(&"spark", position, -4.0, 60.0, 1500.0)
+
+
+func _play_sfx(id: StringName, volume_db: float = 0.0) -> void:
+	var player := _sfx_players[_next_sfx]
+	_next_sfx = (_next_sfx + 1) % SFX_VOICES
+	player.stream = sfx_stream(id)
+	player.volume_db = volume_db
+	player.play()
+	last_sfx = id
+
+
+## Разовый звук в точке мира; плеер сам удаляется по таймеру (не зависит от аудиодрайвера).
+func _play_at(id: StringName, position: Vector3, volume_db: float, unit_size: float, max_distance: float) -> void:
+	if _world_sounds >= MAX_WORLD_SOUNDS:
+		return
+	var stream := sfx_stream(id)
+	var player := AudioStreamPlayer3D.new()
+	player.stream = stream
+	player.bus = SFX_BUS
+	player.volume_db = volume_db
+	player.unit_size = unit_size
+	player.max_distance = max_distance
+	var parent: Node = get_tree().current_scene if get_tree().current_scene != null else self
+	parent.add_child(player)
+	player.global_position = position
+	player.play()
+	_world_sounds += 1
+	last_sfx = id
+	get_tree().create_timer(stream.get_length() + 0.25).timeout.connect(_release_world_sound.bind(player))
+
+
+func _release_world_sound(player: AudioStreamPlayer3D) -> void:
+	_world_sounds = maxi(_world_sounds - 1, 0)
+	if is_instance_valid(player):
+		player.queue_free()
 
 
 func _on_warning_raised(warning_id: StringName, level: int) -> void:
@@ -112,9 +251,10 @@ func _tone_for(warning_id: StringName, level: int) -> AudioStreamWAV:
 	return _tone_cache[key]
 
 
-## Строит зацикленный 16-битный моно-сигнал из синусоидальных всплесков с короткими фронтами.
-func _synthesize(pattern: Array) -> AudioStreamWAV:
-	var data := PackedByteArray()
+## Строит 16-битный моно-сигнал из синусоидальных всплесков с короткими фронтами.
+## loop = true — зацикленный сигнал предупреждения, false — разовый.
+func _synthesize(pattern: Array, loop: bool = true) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
 	const FADE_SECONDS := 0.006
 	for segment: Vector2 in pattern:
 		var count := int(segment.y * SAMPLE_RATE)
@@ -124,18 +264,115 @@ func _synthesize(pattern: Array) -> AudioStreamWAV:
 			if segment.x > 0.0:
 				var envelope := minf(minf(float(i) / fade, float(count - i) / fade), 1.0)
 				sample = sin(TAU * segment.x * float(i) / SAMPLE_RATE) * envelope * 0.6
-			data.append(0)
-			data.append(0)
-			data.encode_s16(data.size() - 2, int(sample * 32767.0))
+			samples.append(sample)
+	return _to_wav(samples, loop)
+
+
+## Переводит вещественные отсчёты в моно-поток. peak > 0 нормирует громкость до этого пика.
+func _to_wav(samples: PackedFloat32Array, loop: bool, peak: float = 0.0) -> AudioStreamWAV:
+	var gain := 1.0
+	if peak > 0.0:
+		var top := 0.0001
+		for value: float in samples:
+			top = maxf(top, absf(value))
+		gain = peak / top
+	var data := PackedByteArray()
+	data.resize(samples.size() * 2)
+	for i in samples.size():
+		data.encode_s16(i * 2, int(clampf(samples[i] * gain, -1.0, 1.0) * 32767.0))
 	var stream := AudioStreamWAV.new()
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = SAMPLE_RATE
 	stream.stereo = false
 	stream.data = data
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_begin = 0
-	stream.loop_end = data.size() / 2
+	if loop:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = samples.size()
+	else:
+		stream.loop_mode = AudioStreamWAV.LOOP_DISABLED
 	return stream
+
+
+func _build_sfx(id: StringName) -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SYNTH_SEED
+	match id:
+		&"gun_loop":
+			return _build_gun_loop(rng)
+		&"launch":
+			return _build_launch(rng)
+		&"explosion":
+			return _build_explosion(rng)
+		&"spark":
+			return _build_spark(rng)
+		&"lock_on":
+			return _synthesize([Vector2(900.0, 0.07), Vector2(0.0, 0.03), Vector2(1300.0, 0.1)], false)
+		&"lock_lost":
+			return _synthesize([Vector2(700.0, 0.09), Vector2(0.0, 0.03), Vector2(450.0, 0.13)], false)
+	push_error("AudioManager: неизвестный звук %s" % id)
+	return null
+
+
+## Очередь пушки: ритмичные хлопки из сглаженного шума и низкого удара. Зацикливается.
+func _build_gun_loop(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var period := int(SAMPLE_RATE / GUN_PULSE_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(period * GUN_PULSES)
+	var low := 0.0
+	for pulse in GUN_PULSES:
+		for i in period:
+			var t := float(i) / SAMPLE_RATE
+			low += (rng.randf_range(-1.0, 1.0) - low) * 0.35
+			var thump := sin(TAU * 95.0 * t) * exp(-t * 45.0)
+			samples[pulse * period + i] = low * exp(-t * 70.0) * 0.9 + thump * 0.5
+	return _to_wav(samples, true, 0.7)
+
+
+## Пуск снаряда: шипение, которое густеет (фильтр закрывается), и падающий по тону гул.
+func _build_launch(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var count := int(0.9 * SAMPLE_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var low := 0.0
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / SAMPLE_RATE
+		low += (rng.randf_range(-1.0, 1.0) - low) * lerpf(0.5, 0.04, minf(t / 0.6, 1.0))
+		phase += TAU * lerpf(320.0, 110.0, minf(t / 0.7, 1.0)) / SAMPLE_RATE
+		var envelope := minf(t / 0.04, 1.0) * exp(-t * 3.5)
+		samples[i] = (low * 0.9 + sin(phase) * 0.25) * envelope
+	return _to_wav(samples, false, 0.75)
+
+
+## Взрыв: глухой шум с быстрым ударом и затухающим низким гулом.
+func _build_explosion(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var count := int(1.5 * SAMPLE_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var low := 0.0
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / SAMPLE_RATE
+		low += (rng.randf_range(-1.0, 1.0) - low) * lerpf(0.14, 0.03, minf(t / 1.2, 1.0))
+		phase += TAU * lerpf(75.0, 30.0, minf(t / 1.2, 1.0)) / SAMPLE_RATE
+		var attack := minf(t / 0.01, 1.0)
+		samples[i] = (low * 4.0 * exp(-t * 3.0) + sin(phase) * exp(-t * 2.2) * 0.8) * attack
+	return _to_wav(samples, false, 0.85)
+
+
+## Искра попадания: короткий сухой щелчок из высокочастотного шума.
+func _build_spark(rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var count := int(0.07 * SAMPLE_RATE)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var previous := 0.0
+	for i in count:
+		var t := float(i) / SAMPLE_RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		samples[i] = (noise - previous) * exp(-t * 80.0)
+		previous = noise
+	return _to_wav(samples, false, 0.6)
 
 
 func _fade(index: int, target_db: float, duration: float, stop_after: bool) -> void:
