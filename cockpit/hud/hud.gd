@@ -6,7 +6,8 @@ extends Control
 ## фонаря (window_rect_source) и в сокращённом виде, как на эскизе: шкала курса, скорость
 ## и высота в рамках, маркеры целей и точек; остальное показывают приборы панели.
 ## В задании (есть MissionRunner в группе) — цель задания и время вверху слева в полном
-## режиме и крупная надпись с итогом в обоих режимах.
+## режиме и крупная надпись с итогом в обоих режимах; в обучении — табличка инструктора вверху
+## по центру (шаг, подсказка, текущее значение, полоска удержания) в обоих режимах.
 ## Шкала тангажа и маркеры привязаны к миру и проецируются активной камерой, поэтому
 ## индикация верна и из кабины, и в виде из-за самолёта. Свечение — второй, широкий и
 ## бледный проход под каждой линией и надписью.
@@ -91,6 +92,7 @@ func _draw() -> void:
 		_draw_bomb_sight()
 		_draw_checkpoint()
 		_draw_window_warnings()
+		_draw_training(WINDOW_HEADING_Y + 64.0)
 		_draw_mission_banner()
 		return
 
@@ -117,6 +119,7 @@ func _draw() -> void:
 	_draw_weapons_block(color)
 	_draw_warnings(center)
 	_draw_mission_objective()
+	_draw_training(132.0)
 	_draw_mission_banner()
 
 
@@ -656,6 +659,52 @@ func _draw_mission_objective() -> void:
 	_text(Vector2(24.0, 48.0), runner.definition.display_name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, SMALL_FONT_SIZE, Palette.TURQUOISE)
 	_text(Vector2(24.0, 80.0), runner.objective_text(), HORIZONTAL_ALIGNMENT_LEFT, FONT_SIZE, Palette.TURQUOISE_BRIGHT)
 	_text(Vector2(24.0, 112.0), "ВРЕМЯ  %02d:%02d" % [seconds / 60, seconds % 60], HORIZONTAL_ALIGNMENT_LEFT, FONT_SIZE, time_color)
+
+
+## Обучение: табличка инструктора — что сделать, как, текущее значение и удержание.
+## После выполненного шага на секунду-другую — зелёное «ГОТОВО».
+func _draw_training(top: float) -> void:
+	var coach := get_tree().get_first_node_in_group(TrainingCoach.GROUP) as TrainingCoach
+	if coach == null or coach.is_complete() and not coach.is_flashing_done():
+		return
+	var runner := _mission()
+	if runner != null and runner.is_finished():
+		return
+	var width := minf(820.0, size.x - 40.0)
+	var plate := Rect2(size.x * 0.5 - width * 0.5, top, width, 104.0)
+	draw_rect(plate, Color(Palette.BG_DEEP, 0.62))
+	var accent := Palette.OK if coach.is_flashing_done() else Palette.CAUTION
+	draw_rect(Rect2(plate.position, Vector2(6.0, plate.size.y)), accent)
+	var center_x := plate.get_center().x
+	var step := coach.current()
+	var number := "ШАГ %d/%d" % [mini(coach.index + 1, coach.steps.size()), coach.steps.size()]
+	if coach.is_flashing_done():
+		_text(Vector2(center_x, top + 30.0), "ГОТОВО", HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, Palette.OK)
+	else:
+		_text(Vector2(center_x, top + 30.0), number, HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, Palette.CAUTION)
+	if step == null:
+		_text(Vector2(center_x, top + 62.0), "УРОК ПРОЙДЕН", HORIZONTAL_ALIGNMENT_CENTER, FONT_SIZE + 4, Palette.OK)
+		return
+	_text_fit(Vector2(center_x, top + 62.0), step.text.to_upper(), width - 40.0, FONT_SIZE + 4, Palette.TURQUOISE_BRIGHT)
+	var footer := step.hint
+	var status := coach.status_text()
+	if not status.is_empty():
+		footer = status + "      " + footer
+	_text_fit(Vector2(center_x, top + 90.0), footer, width - 40.0, SMALL_FONT_SIZE, Palette.TURQUOISE)
+	var held := coach.hold_fraction()
+	if held > 0.0:
+		var bar := Rect2(plate.position.x + 6.0, plate.end.y - 5.0, (plate.size.x - 6.0) * held, 5.0)
+		draw_rect(bar, Palette.OK)
+
+
+## Строка по центру, уменьшенная, если не влезает в ширину.
+func _text_fit(at: Vector2, text: String, max_width: float, font_size: int, color: Color) -> void:
+	var fitted := font_size
+	while fitted > 11 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fitted).x > max_width:
+		fitted -= 1
+	var origin := Vector2(at.x - max_width * 0.5, at.y)
+	draw_string_outline(_font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, max_width, fitted, 5, Color(color, GLOW_ALPHA))
+	draw_string(_font, origin, text, HORIZONTAL_ALIGNMENT_CENTER, max_width, fitted, color)
 
 
 ## Итог задания крупно по центру: выполнено (зелёным) или нет (красным) и причина.

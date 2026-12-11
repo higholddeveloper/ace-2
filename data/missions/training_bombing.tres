@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/training_step.gd" id="2_step"]
+[ext_resource type="Script" path="res://data/definitions/weapon_definition.gd" id="3_weapon_script"]
+[ext_resource type="Resource" path="res://data/weapons/chase_dart.tres" id="4_chase_dart"]
+[ext_resource type="Resource" path="res://data/weapons/heavy_drop.tres" id="5_heavy_drop"]
+
+[sub_resource type="Resource" id="Step_1"]
+script = ExtResource("2_step")
+goal = 11
+text = "Переключитесь на бомбы"
+hint = "X — перебор подвески. На стекле и панели — режим «ЗЕМЛЯ»"
+
+[sub_resource type="Resource" id="Step_2"]
+script = ExtResource("2_step")
+goal = 0
+text = "Снизьтесь до 1500 м"
+hint = "W — нос вниз. С небольшой высоты бомба ложится точнее"
+value = 1500.0
+tolerance = 200.0
+hold = 2.0
+
+[sub_resource type="Resource" id="Step_3"]
+script = ExtResource("2_step")
+goal = 12
+text = "Сбросьте бомбу на мишень"
+hint = "Кружок прицела — точка падения. Наведите его на мишень, Enter — сброс"
+count = 1
+
+[sub_resource type="Resource" id="Step_4"]
+script = ExtResource("2_step")
+goal = 9
+text = "Разбейте обе мишени"
+hint = "Промахнулись — разворот и новый заход по прямой"
+
+[resource]
+script = ExtResource("1_mission")
+id = &"training_bombing"
+display_name = "Обучение: бомбы"
+description = "Режим «ЗЕМЛЯ», бомбовый прицел и сброс на мишень."
+kind = 7
+order = 30
+aircraft_id = &"striker_s1"
+briefing = "Третий урок — бомбы. В 8–11 км к северу стоят две наземные мишени: блоки с белыми полосами в розовом кольце, на карте — точки. Радар их не видит, ищите глазами и по карте.\n\nX переключает подвеску: снаряды — режим «ВОЗДУХ», бомбы — «ЗЕМЛЯ». В режиме «ЗЕМЛЯ» на стекле кружок прицела: туда упадёт бомба, если сбросить её сейчас. Наведите кружок на мишень и нажмите Enter. Бомба падает по дуге: сбрасывайте в горизонтальном полёте или с пологого пикирования.\n\nНа подвеске две ракеты и четыре бомбы. На урок 15 минут."
+time_limit = 900.0
+training_steps = Array[ExtResource("2_step")]([SubResource("Step_1"), SubResource("Step_2"), SubResource("Step_3"), SubResource("Step_4")])
+ground_targets = PackedVector2Array(-400, -8000, 400, -10500)
+loadout = Array[ExtResource("3_weapon_script")]([ExtResource("4_chase_dart"), ExtResource("4_chase_dart"), ExtResource("5_heavy_drop"), ExtResource("5_heavy_drop"), ExtResource("5_heavy_drop"), ExtResource("5_heavy_drop")])
+spawn_altitude = 2500.0
+spawn_speed = 200.0
+points_per_target = 50
+points_per_second_left = 0

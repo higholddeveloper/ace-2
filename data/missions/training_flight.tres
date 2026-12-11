@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/training_step.gd" id="2_step"]
+
+[sub_resource type="Resource" id="Step_1"]
+script = ExtResource("2_step")
+goal = 1
+text = "Сбавьте скорость до 600 км/ч"
+hint = "Ctrl — РУД меньше. Скорость — рамка слева на стекле"
+value = 600.0
+tolerance = 40.0
+hold = 2.0
+
+[sub_resource type="Resource" id="Step_2"]
+script = ExtResource("2_step")
+goal = 0
+text = "Наберите высоту 3000 м"
+hint = "S — нос вверх, W — нос вниз. Высота — рамка справа"
+value = 3000.0
+tolerance = 150.0
+hold = 3.0
+
+[sub_resource type="Resource" id="Step_3"]
+script = ExtResource("2_step")
+goal = 2
+text = "Поверните на курс 090 — восток"
+hint = "D — крен вправо, S — тяните разворот, A — выровнять крыло. Курс — шкала вверху"
+value = 90.0
+tolerance = 6.0
+hold = 3.0
+
+[sub_resource type="Resource" id="Step_4"]
+script = ExtResource("2_step")
+goal = 2
+text = "Вернитесь на курс 000 — север"
+hint = "A — крен влево и S. Q и E — педали, для точной доводки курса"
+value = 0.0
+tolerance = 6.0
+hold = 3.0
+
+[sub_resource type="Resource" id="Step_5"]
+script = ExtResource("2_step")
+goal = 1
+text = "Разгонитесь до 1000 км/ч"
+hint = "Shift — РУД вперёд. Выше 100% — форсаж: быстрее, но топливо уходит быстрее"
+value = 1000.0
+tolerance = 60.0
+hold = 2.0
+
+[sub_resource type="Resource" id="Step_6"]
+script = ExtResource("2_step")
+goal = 3
+text = "Пролетите через три кольца"
+hint = "Жёлтая метка на стекле — ближайшее кольцо, стрелка у края — куда повернуть"
+value = 3500.0
+tolerance = 400.0
+count = 3
+
+[sub_resource type="Resource" id="Step_7"]
+script = ExtResource("2_step")
+goal = 0
+text = "Снизьтесь до 1200 м"
+hint = "W — нос вниз. Выводите плавно: у земли загорится предупреждение"
+value = 1200.0
+tolerance = 150.0
+hold = 3.0
+
+[resource]
+script = ExtResource("1_mission")
+id = &"training_flight"
+display_name = "Обучение: полёт"
+description = "Скорость, высота, курс и кольца — основы пилотирования."
+kind = 7
+order = 10
+aircraft_id = &"striker_s1"
+briefing = "Первый урок — без противника и без оружия. Инструктор показывает задание вверху стекла: что сделать и какими клавишами. Шаг засчитывается сам, когда вы его выполнили; если нужно удержать высоту, скорость или курс, внизу таблички бежит зелёная полоска.\n\nСкорость — рамка слева, высота — рамка справа, курс — шкала вверху стекла. Тяга — Shift и Ctrl, нос вверх — S, вниз — W, крен — A и D, педали — Q и E.\n\nТоропиться некуда: на урок 15 минут. Провалить его можно, только разбив самолёт."
+time_limit = 900.0
+training_steps = Array[ExtResource("2_step")]([SubResource("Step_1"), SubResource("Step_2"), SubResource("Step_3"), SubResource("Step_4"), SubResource("Step_5"), SubResource("Step_6"), SubResource("Step_7")])
+spawn_altitude = 2000.0
+spawn_speed = 200.0
+points_per_target = 50
+points_per_second_left = 0

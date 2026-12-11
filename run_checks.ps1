@@ -46,7 +46,7 @@ if (-not $SkipImport) {
     & $Godot --headless --path $Root --import 2>&1 | Out-Null
 }
 
-$fixedStep = @('check_ai.tscn', 'check_intercept.tscn', 'check_escort.tscn', 'check_patrol.tscn')
+$fixedStep = @('check_ai.tscn', 'check_intercept.tscn', 'check_escort.tscn', 'check_patrol.tscn', 'check_defense.tscn', 'check_training.tscn')
 
 $results = @()
 
@@ -55,7 +55,7 @@ foreach ($s in $scenes) {
     $outF = [System.IO.Path]::GetTempFileName()
     $errF = [System.IO.Path]::GetTempFileName()
     $godotArgs = @('--headless', '--path', ('"{0}"' -f $Root), $res)
-    # Долгие полёты (check_ai, check_intercept, check_escort, check_patrol) идут с фиксированным шагом: секунда полёта считается быстрее секунды на часах.
+    # Долгие полёты (check_ai, check_intercept, check_escort, check_patrol, check_defense, check_training) идут с фиксированным шагом: секунда полёта считается быстрее секунды на часах.
     if ($fixedStep -contains $s.Name) { $godotArgs = @('--fixed-fps', '60') + $godotArgs }
 
     $p = Start-Process -FilePath $Godot -ArgumentList $godotArgs -NoNewWindow `

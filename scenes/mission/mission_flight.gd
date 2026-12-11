@@ -3,6 +3,9 @@ extends FlightStage
 ## Полётная сцена задания: всё из FlightStage плюс мишени (дроны и наземные), вражеские
 ## самолёты с AI-пилотами (часть появляется позже — волнами или у точек маршрута), свой ведомый
 ## при сопровождении, маршрут патрулирования, загрузка и условия из MissionDefinition.
+## Обучение: инструктор (TrainingCoach) ведёт по шагам урока.
+## Защита зоны: штурмовик, дошедший до объекта, бомбит его (минус прочность) и уходит домой;
+## догнать его можно — это бонусные очки.
 ## Самолёт не возвращается после выбывания: это провал задания. По итогам на экране
 ## остаётся надпись, и через RESULTS_DELAY открывается экран результатов.
 ## Параметры setup(): mission_id (по умолчанию GameSession.mission_id), aircraft_id (по умолчанию
@@ -11,6 +14,10 @@ extends FlightStage
 const RESULTS_DELAY := 4.0
 const WRECK_LIFETIME := 6.0  ## с: сбитый противник падает, затем убирается со сцены
 const ENEMY_SIDE := &"enemy"
+## Штурмовик, отбомбившийся по объекту (метка на самолёте): он больше не цель задания.
+const SPENT_META := &"spent"
+## м: ушедший домой штурмовик убирается со сцены в этом радиусе от точки, откуда пришёл.
+const HOME_RADIUS := 1500.0
 
 ## Переходить к экрану результатов сам (автопроверка выключает, чтобы остаться в сцене).
 var auto_advance: bool = true
@@ -23,6 +30,8 @@ var enemies: Array[Aircraft] = []
 var escorted_aircraft: Aircraft
 ## Маршрут патрулирования, иначе null.
 var route: CheckpointRoute
+## Инструктор задания-обучения, иначе null.
+var coach: TrainingCoach
 var _chosen_aircraft: StringName = &""
 
 
@@ -78,6 +87,13 @@ func _build_stage() -> void:
 		_spawn_escorted(mission.escorted)
 	if mission.has_route():
 		_build_route()
+	if mission.is_training():
+		coach = TrainingCoach.new()
+		coach.name = "TrainingCoach"
+		coach.steps = mission.training_steps
+		coach.aircraft = _aircraft
+		coach.runner = runner
+		add_child(coach)
 	for index in mission.enemies.size():
 		var spawn := mission.enemies[index]
 		if spawn.trigger_point > 0:
@@ -168,7 +184,7 @@ func _spawn_wave_enemy(index: int, spawn: EnemySpawn) -> void:
 
 
 ## Вражеский самолёт с AI-пилотом. Обязательный сбит — засчитывается как цель, прикрытие — очки.
-## Задача TRANSIT: летит к своей точке назначения; дошёл до охраняемого объекта — провал.
+## Задача TRANSIT: летит к своей точке назначения; дошёл до охраняемого объекта — прорыв.
 func _spawn_enemy(index: int, spawn: EnemySpawn) -> Aircraft:
 	var enemy := AIRCRAFT_SCENE.instantiate() as Aircraft
 	enemy.name = "Enemy%d" % index
@@ -190,7 +206,7 @@ func _spawn_enemy(index: int, spawn: EnemySpawn) -> Aircraft:
 		pilot.cruise_speed = spawn.speed
 		if mission.has_protected_zone():
 			pilot.arrive_radius = mission.protected_radius
-			pilot.destination_reached.connect(runner.register_breach)
+			pilot.destination_reached.connect(_on_enemy_reached.bind(enemy, pilot, spawn))
 	elif spawn.attacks == EnemySpawn.Attack.ESCORTED and escorted_aircraft != null and escorted_aircraft.alive:
 		pilot.target = escorted_aircraft.trackable
 	else:
@@ -202,8 +218,42 @@ func _spawn_enemy(index: int, spawn: EnemySpawn) -> Aircraft:
 	return enemy
 
 
+## Штурмовик дошёл до охраняемого объекта (или, отбомбившись, вернулся домой).
+func _on_enemy_reached(enemy: Aircraft, pilot: AiPilotSource, spawn: EnemySpawn) -> void:
+	if not is_instance_valid(enemy) or not enemy.alive:
+		return
+	if enemy.has_meta(SPENT_META):
+		_retire_enemy(enemy)
+		return
+	runner.register_breach()
+	if not mission.is_defense():
+		return
+	_bomb_zone()
+	enemy.set_meta(SPENT_META, true)
+	pilot.destination = spawn.position
+	pilot.arrive_radius = HOME_RADIUS
+	pilot.arrived = false
+
+
+## Разрывы на объекте: видно, что штурмовик отбомбился.
+func _bomb_zone() -> void:
+	for index in 3:
+		var offset := Vector2.from_angle(randf() * TAU) * randf() * mission.protected_radius * 0.4
+		var at := mission.protected_zone + offset
+		Effects.explosion(self, Vector3(at.x, ground_height(at) + 5.0, at.y), 40.0)
+
+
+## Ушедший домой штурмовик пропадает со сцены и с радаров.
+func _retire_enemy(enemy: Aircraft) -> void:
+	var registry := TargetRegistry.find(self)
+	if registry != null:
+		registry.unregister(enemy.trackable)
+	enemies.erase(enemy)
+	enemy.queue_free()
+
+
 func _on_enemy_destroyed(_source: Node3D, enemy: Aircraft, required: bool) -> void:
-	if required:
+	if required and not enemy.has_meta(SPENT_META):
 		runner.register_hit()
 	else:
 		runner.register_bonus_hit()
@@ -224,6 +274,8 @@ func _on_spawned() -> void:
 
 func _on_stage_ready() -> void:
 	runner.start(mission)
+	if coach != null:
+		coach.begin()
 
 
 func _on_aircraft_eliminated() -> void:

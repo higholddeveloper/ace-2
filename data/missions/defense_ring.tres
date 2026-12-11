@@ -1,0 +1,135 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Enemy_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(-1200, 2500, -30000)
+heading_deg = 180.0
+speed = 215.0
+task = 1
+destination = Vector2(-400, 0)
+
+[sub_resource type="Resource" id="Enemy_2"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(1200, 2700, -31000)
+heading_deg = 180.0
+speed = 215.0
+task = 1
+destination = Vector2(400, 0)
+
+[sub_resource type="Resource" id="Enemy_3"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"veteran"
+position = Vector3(0, 3800, -29000)
+heading_deg = 180.0
+speed = 230.0
+
+[sub_resource type="Resource" id="Enemy_4"]
+script = ExtResource("2_enemy")
+aircraft_id = &"lancer_l2"
+pilot_id = &"veteran"
+position = Vector3(-1000, 1800, 32000)
+heading_deg = 0.0
+speed = 240.0
+task = 1
+destination = Vector2(-300, 300)
+delay = 60.0
+
+[sub_resource type="Resource" id="Enemy_5"]
+script = ExtResource("2_enemy")
+aircraft_id = &"lancer_l2"
+pilot_id = &"veteran"
+position = Vector3(1000, 1900, 33000)
+heading_deg = 0.0
+speed = 240.0
+task = 1
+destination = Vector2(300, 300)
+delay = 60.0
+
+[sub_resource type="Resource" id="Enemy_6"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(31000, 2300, -1200)
+heading_deg = 270.0
+speed = 215.0
+task = 1
+destination = Vector2(0, -400)
+delay = 120.0
+
+[sub_resource type="Resource" id="Enemy_7"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(32000, 2500, 1200)
+heading_deg = 270.0
+speed = 215.0
+task = 1
+destination = Vector2(0, 400)
+delay = 120.0
+
+[sub_resource type="Resource" id="Enemy_8"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"veteran"
+position = Vector3(30000, 3600, 0)
+heading_deg = 270.0
+speed = 230.0
+delay = 120.0
+
+[sub_resource type="Resource" id="Enemy_9"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(-31000, 2300, 1200)
+heading_deg = 90.0
+speed = 215.0
+task = 1
+destination = Vector2(0, 400)
+delay = 180.0
+
+[sub_resource type="Resource" id="Enemy_10"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(-32000, 2500, -1200)
+heading_deg = 90.0
+speed = 215.0
+task = 1
+destination = Vector2(0, -400)
+delay = 180.0
+
+[sub_resource type="Resource" id="Enemy_11"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"ace"
+position = Vector3(-30000, 3800, 0)
+heading_deg = 90.0
+speed = 240.0
+delay = 180.0
+
+[resource]
+script = ExtResource("1_mission")
+id = &"defense_ring"
+display_name = "Кольцо обороны"
+description = "Четыре волны со всех сторон, объект выдержит только один прорыв."
+kind = 6
+order = 100
+aircraft_id = &"striker_s1"
+briefing = "Вы стартуете прямо над базой — синий круг со щитом на карте. Четыре волны пойдут на неё со всех сторон по очереди: с севера, с юга, с востока и с запада.\n\nСеверную волну прикрывает Wasp W1, южная — пара быстрых Lancer L2 без прикрытия. Восточную ведёт Striker S1, западную — Wasp W1 с асом за ручкой.\n\nБаза выдержит только один прорыв, второй её разрушит. Не уходите далеко: волны идут с перерывом в минуту, и самая опасная — та, про которую забыли."
+time_limit = 540.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Enemy_1"), SubResource("Enemy_2"), SubResource("Enemy_3"), SubResource("Enemy_4"), SubResource("Enemy_5"), SubResource("Enemy_6"), SubResource("Enemy_7"), SubResource("Enemy_8"), SubResource("Enemy_9"), SubResource("Enemy_10"), SubResource("Enemy_11")])
+protected_zone = Vector2(0, 0)
+protected_radius = 3000.0
+zone_strength = 2
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 300
+points_per_second_left = 1

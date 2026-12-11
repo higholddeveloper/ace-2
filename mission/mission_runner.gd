@@ -9,9 +9,11 @@ signal finished(success: bool)
 const GROUP := &"mission_runner"
 ## Очки за целого ведомого при выполнении сопровождения (пропорционально прочности).
 const ESCORT_HEALTH_POINTS := 500.0
+## Очки за целый объект при выполнении защиты зоны (пропорционально оставшейся прочности).
+const ZONE_POINTS := 600.0
 
 enum State { IDLE, RUNNING, SUCCESS, FAILED }
-enum FailReason { NONE, TIME_OUT, ELIMINATED, BREACHED, ESCORT_LOST }
+enum FailReason { NONE, TIME_OUT, ELIMINATED, BREACHED, ESCORT_LOST, ZONE_DESTROYED }
 
 var definition: MissionDefinition
 var state: State = State.IDLE
@@ -26,6 +28,10 @@ var escort_health: float = 1.0
 var escort_distance: float = -1.0
 ## Патрулирование: сколько точек маршрута пройдено.
 var route_reached: int = 0
+## Сколько самолётов дошло до охраняемого объекта.
+var breaches: int = 0
+## Обучение: сколько шагов урока выполнено.
+var training_done: int = 0
 
 
 func _enter_tree() -> void:
@@ -42,6 +48,8 @@ func start(mission: MissionDefinition) -> void:
 	escort_health = 1.0
 	escort_distance = -1.0
 	route_reached = 0
+	breaches = 0
+	training_done = 0
 	EventBus.mission_started.emit(definition.id)
 
 
@@ -68,9 +76,14 @@ func register_route_point(reached: int) -> void:
 	_check_goals()
 
 
-## Выполнено, когда сбиты нужные цели и (если есть маршрут) пройдены все точки.
+## Выполнено, когда сбиты нужные цели и (если есть маршрут) пройдены все точки. При защите зоны
+## прорвавшийся к объекту штурмовик тоже «отработан»: волна отражена, если каждый сбит или прорвался.
 func _check_goals() -> void:
-	if hits < definition.required_hits():
+	if definition.is_training():
+		if training_done >= definition.training_steps.size():
+			_finish(true, FailReason.NONE)
+		return
+	if hits + breaches < definition.required_hits():
 		return
 	if definition.has_route() and route_reached < definition.route_points.size():
 		return
@@ -82,10 +95,41 @@ func register_bonus_hit() -> void:
 		bonus_hits += 1
 
 
-## Цель перехвата дошла до охраняемого объекта.
+## Самолёт дошёл до охраняемого объекта. Перехват — сразу провал; защита зоны — минус единица
+## прочности, без прочности объект разрушен.
 func register_breach() -> void:
-	if state == State.RUNNING:
-		_finish(false, FailReason.BREACHED)
+	if state != State.RUNNING:
+		return
+	breaches += 1
+	if breaches >= definition.breach_limit():
+		_finish(false, FailReason.ZONE_DESTROYED if definition.is_defense() else FailReason.BREACHED)
+	else:
+		_check_goals()
+
+
+## Обучение: выполнено столько шагов урока (сбитые мишени задание не завершают — только шаги).
+func register_training_step(done_count: int) -> void:
+	if state != State.RUNNING:
+		return
+	training_done = done_count
+	_check_goals()
+
+
+## Защита зоны: оставшаяся прочность объекта, 0..1.
+func zone_fraction() -> float:
+	if definition == null or not definition.is_defense():
+		return 0.0
+	var limit := definition.breach_limit()
+	return clampf(float(limit - breaches) / float(limit), 0.0, 1.0)
+
+
+## Защита зоны: номер текущей волны (сколько волн уже появилось) и всего волн.
+func wave() -> int:
+	var count := 0
+	for delay in definition.wave_delays():
+		if delay <= elapsed + 0.001:
+			count += 1
+	return count
 
 
 ## Ведомый дошёл до точки назначения.
@@ -120,18 +164,20 @@ func time_left() -> float:
 
 
 func score() -> int:
-	return score_for(definition, hits + bonus_hits, time_left(), state == State.SUCCESS, escort_health)
+	return score_for(definition, hits + bonus_hits, time_left(), state == State.SUCCESS, escort_health, zone_fraction())
 
 
 ## Очки: за каждую сбитую цель (и прикрытие тоже) и, при выполнении, за оставшееся время;
-## при сопровождении — ещё за уцелевшую прочность ведомого.
+## при сопровождении — ещё за уцелевшую прочность ведомого, при защите зоны — за прочность объекта.
 static func score_for(mission: MissionDefinition, hit_count: int, seconds_left: float, success: bool,
-		escort_left: float = 0.0) -> int:
+		escort_left: float = 0.0, zone_left: float = 0.0) -> int:
 	var total := hit_count * mission.points_per_target
 	if success:
 		total += int(seconds_left) * mission.points_per_second_left
 		if mission.is_escort():
 			total += roundi(escort_left * ESCORT_HEALTH_POINTS)
+		if mission.is_defense():
+			total += roundi(zone_left * ZONE_POINTS)
 	return total
 
 
@@ -140,6 +186,13 @@ func escort_points() -> int:
 	if state != State.SUCCESS or not definition.is_escort():
 		return 0
 	return roundi(escort_health * ESCORT_HEALTH_POINTS)
+
+
+## Очки за уцелевший объект (только при выполнении защиты зоны).
+func zone_points() -> int:
+	if state != State.SUCCESS or not definition.is_defense():
+		return 0
+	return roundi(zone_fraction() * ZONE_POINTS)
 
 
 ## Строка цели задания для HUD и панели.
@@ -155,6 +208,13 @@ func objective_text() -> String:
 		MissionDefinition.Kind.PATROL:
 			return "ТОЧКИ  %d/%d   ПРОТИВНИК  %d/%d" % [route_reached, definition.route_points.size(),
 					hits, definition.required_hits()]
+		MissionDefinition.Kind.TRAINING:
+			return "ШАГ  %d/%d" % [mini(training_done + 1, definition.training_steps.size()),
+					definition.training_steps.size()]
+		MissionDefinition.Kind.DEFENSE:
+			var limit := definition.breach_limit()
+			return "ОБЪЕКТ  %d/%d   ВОЛНА  %d/%d   СБИТО  %d/%d" % [maxi(limit - breaches, 0), limit,
+					wave(), definition.wave_delays().size(), hits, definition.required_hits()]
 		MissionDefinition.Kind.ESCORT:
 			var text := "ВЕДОМЫЙ  %d%%" % roundi(escort_health * 100.0)
 			if escort_distance >= 0.0:
@@ -183,6 +243,8 @@ static func fail_reason_text(reason: FailReason) -> String:
 			return "ЦЕЛЬ ДОШЛА ДО ОБЪЕКТА"
 		FailReason.ESCORT_LOST:
 			return "ВЕДОМЫЙ СБИТ"
+		FailReason.ZONE_DESTROYED:
+			return "ОБЪЕКТ РАЗРУШЕН"
 	return ""
 
 
@@ -198,6 +260,14 @@ func results() -> Dictionary:
 		"route_reached": route_reached,
 		"route_total": definition.route_points.size(),
 		"escort_health": escort_health,
+		"defense": definition.is_defense(),
+		"training": definition.is_training(),
+		"training_done": training_done,
+		"training_total": definition.training_steps.size(),
+		"breaches": breaches,
+		"zone_strength": definition.breach_limit() - breaches,
+		"zone_total": definition.breach_limit(),
+		"points_zone": zone_points(),
 		"success": state == State.SUCCESS,
 		"fail_reason": fail_reason_text(fail_reason),
 		"hits": hits,
@@ -207,7 +277,7 @@ func results() -> Dictionary:
 		"time_limit": definition.time_limit,
 		"points_targets": (hits + bonus_hits) * definition.points_per_target,
 		"points_escort": escort_points(),
-		"points_time": score() - (hits + bonus_hits) * definition.points_per_target - escort_points(),
+		"points_time": score() - (hits + bonus_hits) * definition.points_per_target - escort_points() - zone_points(),
 		"score": score(),
 	}
 

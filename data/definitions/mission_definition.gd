@@ -5,11 +5,14 @@ extends ContentDefinition
 ## (неподвижные блоки на земле, под бомбы), дуэль (вражеские самолёты с AI-пилотами) и
 ## перехват (группа идёт к охраняемому объекту — сбить всех, пока ни один не дошёл) и
 ## сопровождение (довести своего ведомого до точки назначения, отбивая атаки) и патрулирование
-## (облететь маршрут контрольных точек; у точек появляются противники — сбить всех).
+## (облететь маршрут контрольных точек; у точек появляются противники — сбить всех) и защита
+## зоны (волны штурмовиков идут к объекту с запасом прочности — отразить все волны, пока он цел) и
+## обучение (урок по шагам: инструктор подсказывает на стекле и сам засчитывает выполненное).
+## Обучение показывается отдельно — по кнопке «Обучение» в меню.
 ## Нужно выбить заданное число целей, пока не вышло время; в одном задании можно
 ## смешивать все виды. Дуэли показываются отдельно — по кнопке «Дуэль» в меню.
 
-enum Kind { TARGET_RANGE, GROUND_RANGE, DUEL, INTERCEPT, ESCORT, PATROL }
+enum Kind { TARGET_RANGE, GROUND_RANGE, DUEL, INTERCEPT, ESCORT, PATROL, DEFENSE, TRAINING }
 
 @export var kind: Kind = Kind.TARGET_RANGE
 ## Место в списке заданий (меньше — выше).
@@ -28,9 +31,12 @@ enum Kind { TARGET_RANGE, GROUND_RANGE, DUEL, INTERCEPT, ESCORT, PATROL }
 @export var ground_targets: PackedVector2Array = PackedVector2Array()
 ## Вражеские самолёты с AI-пилотами.
 @export var enemies: Array[EnemySpawn] = []
-## Охраняемый объект (x, z): самолёт с задачей TRANSIT, дошедший до него, — провал задания.
+## Охраняемый объект (x, z): самолёт с задачей TRANSIT, дошедший до него, — прорыв. При перехвате
+## первый прорыв — провал задания, при защите зоны каждый прорыв отнимает единицу прочности.
 @export var protected_zone: Vector2 = Vector2.ZERO
 @export var protected_radius: float = 0.0  ## м; 0 — объекта нет
+## Защита зоны: прочность объекта в прорывах (3 — два прорыва выдержит, третий его разрушит).
+@export var zone_strength: int = 3
 ## Свой ведомый для сопровождения: летит (задача TRANSIT) к своей destination. Сбит — провал,
 ## дошёл — задание выполнено.
 @export var escorted: EnemySpawn
@@ -38,6 +44,8 @@ enum Kind { TARGET_RANGE, GROUND_RANGE, DUEL, INTERCEPT, ESCORT, PATROL }
 ## Маршрут патрулирования: точки по порядку (x, высота, z). Пройти все — часть задания.
 @export var route_points: PackedVector3Array = PackedVector3Array()
 @export var route_radius: float = 400.0  ## м: радиус кольца контрольной точки
+## Обучение: шаги урока по порядку. Все выполнены — задание выполнено.
+@export var training_steps: Array[TrainingStep] = []
 
 @export_group("Оснащение")
 ## Список оснащения: раскладывается по подходящим точкам подвески выбранного самолёта
@@ -84,6 +92,39 @@ func is_duel() -> bool:
 	return kind == Kind.DUEL
 
 
+func is_training() -> bool:
+	return kind == Kind.TRAINING
+
+
+## Список, в котором задание показывается: обычные задания, дуэли или обучение.
+func list_id() -> StringName:
+	if is_duel():
+		return &"duels"
+	if is_training():
+		return &"training"
+	return &"missions"
+
+
+func is_defense() -> bool:
+	return kind == Kind.DEFENSE
+
+
+## Сколько прорывов разрушают объект: при защите зоны — его прочность, иначе первый же.
+func breach_limit() -> int:
+	return maxi(zone_strength, 1) if is_defense() else 1
+
+
+## Волны атак: моменты появления противников по времени от начала (без привязки к маршруту),
+## по возрастанию, без повторов.
+func wave_delays() -> Array[float]:
+	var delays: Array[float] = []
+	for enemy: EnemySpawn in enemies:
+		if enemy != null and enemy.trigger_point == 0 and not delays.has(enemy.delay):
+			delays.append(enemy.delay)
+	delays.sort()
+	return delays
+
+
 ## Сколько мишеней нужно выбить для выполнения.
 func required_hits() -> int:
 	if targets_required <= 0:
@@ -99,7 +140,7 @@ func validate() -> PackedStringArray:
 		problems.append("не задан aircraft_id")
 	if time_limit <= 0.0:
 		problems.append("time_limit должен быть больше нуля")
-	if target_count() == 0 and kind != Kind.ESCORT:
+	if target_count() == 0 and kind != Kind.ESCORT and kind != Kind.TRAINING:
 		problems.append("нет ни одной цели (drone_orbits, ground_targets, enemies)")
 	if targets_required > target_count():
 		problems.append("targets_required (%d) больше числа мишеней (%d)" % [targets_required, target_count()])
@@ -129,9 +170,23 @@ func validate() -> PackedStringArray:
 	for enemy: EnemySpawn in enemies:
 		if enemy != null and enemy.trigger_point > route_points.size():
 			problems.append("противник ждёт точку %d, а в маршруте %d" % [enemy.trigger_point, route_points.size()])
-	if kind == Kind.INTERCEPT:
+	if kind == Kind.INTERCEPT or kind == Kind.DEFENSE:
+		var what := "перехват" if kind == Kind.INTERCEPT else "защита зоны"
 		if not has_protected_zone():
-			problems.append("перехват без охраняемого объекта (protected_radius)")
+			problems.append("%s без охраняемого объекта (protected_radius)" % what)
 		if not enemies.any(func(enemy: EnemySpawn) -> bool: return enemy != null and enemy.is_transit()):
-			problems.append("перехват без самолётов с задачей TRANSIT")
+			problems.append("%s без самолётов с задачей TRANSIT" % what)
+	if kind == Kind.TRAINING:
+		if training_steps.is_empty():
+			problems.append("обучение без шагов (training_steps)")
+		for step: TrainingStep in training_steps:
+			if step == null:
+				problems.append("пустая запись в training_steps")
+				continue
+			problems.append_array(step.validate())
+			if step.goal in [TrainingStep.Goal.DESTROY, TrainingStep.Goal.DESTROY_ALL, TrainingStep.Goal.SELECT_TARGET] \
+					and target_count() == 0:
+				problems.append("шаг «%s»: в задании нет целей" % step.text)
+	if kind == Kind.DEFENSE and zone_strength < 1:
+		problems.append("защита зоны: прочность объекта (zone_strength) меньше единицы")
 	return problems

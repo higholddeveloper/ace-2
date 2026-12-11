@@ -87,20 +87,30 @@ func _build(results: Dictionary) -> void:
 		var intercept: bool = int(results.get("kind", 0)) == MissionDefinition.Kind.INTERCEPT
 		var escort: bool = results.get("escort", false)
 		var patrol: bool = int(results.get("kind", 0)) == MissionDefinition.Kind.PATROL
+		var defense: bool = results.get("defense", false)
+		var training: bool = results.get("training", false)
+		if training:
+			_row(table, "Шаги урока", "%d / %d" % [int(results.get("training_done", 0)), int(results.get("training_total", 0))])
 		var goal_label := "Противник" if duel or patrol else ("Перехвачено" if intercept else "Мишени")
+		if defense:
+			goal_label = "Сбито"
+			_row(table, "Прочность объекта", "%d / %d" % [int(results.get("zone_strength", 0)), int(results.get("zone_total", 0))])
+			_row(table, "Прорвались к объекту", str(int(results.get("breaches", 0))))
 		if int(results.get("route_total", 0)) > 0:
 			_row(table, "Точки маршрута", "%d / %d" % [int(results.get("route_reached", 0)), int(results.get("route_total", 0))])
 		if escort:
 			_row(table, "Ведомый", "%d%%" % roundi(float(results.get("escort_health", 0.0)) * 100.0))
 			_row(table, "Сбито нападающих", str(int(results.get("bonus_hits", 0))))
-		else:
+		elif not training or int(results.get("required", 0)) > 0:
 			_row(table, goal_label, "%d / %d" % [int(results.get("hits", 0)), int(results.get("required", 0))])
 		if int(results.get("bonus_hits", 0)) > 0 and not escort:
-			_row(table, "Сбито прикрытие", str(int(results.get("bonus_hits", 0))))
+			_row(table, "Сбито сверх задачи" if defense else "Сбито прикрытие", str(int(results.get("bonus_hits", 0))))
 		_row(table, "Время", "%s из %s" % [_clock(results.get("elapsed", 0.0)), _clock(results.get("time_limit", 0.0))])
-		_row(table, "Очки за победу" if duel else ("Очки за сбитых" if intercept or escort or patrol else "Очки за мишени"), str(int(results.get("points_targets", 0))))
+		_row(table, "Очки за победу" if duel else ("Очки за сбитых" if intercept or escort or patrol or defense else "Очки за мишени"), str(int(results.get("points_targets", 0))))
 		if escort:
 			_row(table, "Очки за ведомого", str(int(results.get("points_escort", 0))))
+		if defense:
+			_row(table, "Очки за объект", str(int(results.get("points_zone", 0))))
 		_row(table, "Бонус за время", str(int(results.get("points_time", 0))))
 		layout.add_child(HSeparator.new())
 		var total := HBoxContainer.new()

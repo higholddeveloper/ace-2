@@ -1,0 +1,126 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Enemy_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(-1500, 2500, -26000)
+heading_deg = 180.0
+speed = 210.0
+task = 1
+destination = Vector2(-500, 6000)
+
+[sub_resource type="Resource" id="Enemy_2"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(0, 2700, -25000)
+heading_deg = 180.0
+speed = 210.0
+task = 1
+destination = Vector2(0, 6000)
+
+[sub_resource type="Resource" id="Enemy_3"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(1500, 2500, -26000)
+heading_deg = 180.0
+speed = 210.0
+task = 1
+destination = Vector2(500, 6000)
+
+[sub_resource type="Resource" id="Enemy_4"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(30000, 2200, 4500)
+heading_deg = 270.0
+speed = 210.0
+task = 1
+destination = Vector2(0, 5500)
+delay = 70.0
+
+[sub_resource type="Resource" id="Enemy_5"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(31000, 2400, 6500)
+heading_deg = 270.0
+speed = 210.0
+task = 1
+destination = Vector2(0, 6500)
+delay = 70.0
+
+[sub_resource type="Resource" id="Enemy_6"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"cadet"
+position = Vector3(30000, 3500, 2000)
+heading_deg = 270.0
+speed = 230.0
+delay = 70.0
+
+[sub_resource type="Resource" id="Enemy_7"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(-30000, 2000, 5000)
+heading_deg = 90.0
+speed = 215.0
+task = 1
+destination = Vector2(0, 5500)
+delay = 160.0
+
+[sub_resource type="Resource" id="Enemy_8"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(-31000, 2200, 7000)
+heading_deg = 90.0
+speed = 215.0
+task = 1
+destination = Vector2(0, 6500)
+delay = 160.0
+
+[sub_resource type="Resource" id="Enemy_9"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(-30000, 1800, 9000)
+heading_deg = 90.0
+speed = 215.0
+task = 1
+destination = Vector2(300, 7000)
+delay = 160.0
+
+[sub_resource type="Resource" id="Enemy_10"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"veteran"
+position = Vector3(-30000, 3500, 3000)
+heading_deg = 90.0
+speed = 230.0
+delay = 160.0
+
+[resource]
+script = ExtResource("1_mission")
+id = &"defense_airfield"
+display_name = "Оборона аэродрома"
+description = "Три волны штурмовиков идут к аэродрому с разных сторон — отбить все."
+kind = 6
+order = 90
+aircraft_id = &"striker_s1"
+briefing = "Аэродром — синий круг со щитом на карте, в 6 км позади вас. Его атакуют три волны штурмовиков Anvil A4, каждая со своей стороны.\n\nПервая волна идёт с севера, прямо на вас. Через минуту с востока подойдёт вторая, с истребителем прикрытия Wasp W1, ещё через полторы — третья, с запада, её прикрывает Striker S1.\n\nАэродром выдержит два прорыва, третий его разрушит. Отбомбившийся штурмовик уходит домой — догоните, это лишние очки. Следите за радаром и картой: пока бьёте одну волну, следующая уже в пути."
+time_limit = 480.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Enemy_1"), SubResource("Enemy_2"), SubResource("Enemy_3"), SubResource("Enemy_4"), SubResource("Enemy_5"), SubResource("Enemy_6"), SubResource("Enemy_7"), SubResource("Enemy_8"), SubResource("Enemy_9"), SubResource("Enemy_10")])
+protected_zone = Vector2(0, 6000)
+protected_radius = 2500.0
+zone_strength = 3
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 250
+points_per_second_left = 1

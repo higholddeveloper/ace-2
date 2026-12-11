@@ -1,0 +1,101 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/training_step.gd" id="2_step"]
+[ext_resource type="Script" path="res://data/definitions/drone_orbit.gd" id="3_orbit"]
+
+[sub_resource type="Resource" id="Orbit_1"]
+script = ExtResource("3_orbit")
+center = Vector3(-1200, 2500, -8000)
+radius = 1500.0
+speed = 110.0
+start_angle_deg = 90.0
+
+[sub_resource type="Resource" id="Orbit_2"]
+script = ExtResource("3_orbit")
+center = Vector3(-1200, 2500, -8000)
+radius = 1500.0
+speed = 110.0
+start_angle_deg = 270.0
+
+[sub_resource type="Resource" id="Orbit_3"]
+script = ExtResource("3_orbit")
+center = Vector3(1500, 2700, -12000)
+radius = 2000.0
+speed = 120.0
+start_angle_deg = 0.0
+
+[sub_resource type="Resource" id="Orbit_4"]
+script = ExtResource("3_orbit")
+center = Vector3(1500, 2700, -12000)
+radius = 2000.0
+speed = 120.0
+start_angle_deg = 180.0
+
+[sub_resource type="Resource" id="Step_1"]
+script = ExtResource("2_step")
+goal = 4
+text = "Выберите цель"
+hint = "Tab — следующая цель перед носом. Мишени — рамки на стекле, контакты — на радаре"
+
+[sub_resource type="Resource" id="Step_2"]
+script = ExtResource("2_step")
+goal = 7
+text = "Дайте очередь из пушки"
+hint = "Пробел — огонь. Пушка бьёт ближе 1,5 км"
+
+[sub_resource type="Resource" id="Step_3"]
+script = ExtResource("2_step")
+goal = 8
+text = "Сбейте мишень из пушки"
+hint = "Подойдите ближе 1,5 км и ведите нос на кружок упреждения, пока круг не станет зелёным"
+count = 1
+
+[sub_resource type="Resource" id="Step_4"]
+script = ExtResource("2_step")
+goal = 5
+text = "Захватите цель снарядом"
+hint = "Tab — выбрать мишень и держать её перед носом. Захват — звук и рамка на стекле"
+
+[sub_resource type="Resource" id="Step_5"]
+script = ExtResource("2_step")
+goal = 6
+text = "Пустите снаряд"
+hint = "Enter — пуск. Снаряд наводится сам"
+count = 1
+
+[sub_resource type="Resource" id="Step_6"]
+script = ExtResource("2_step")
+goal = 8
+text = "Добейте мишень"
+hint = "Снаряд мог промахнуться — тогда пушкой"
+count = 1
+
+[sub_resource type="Resource" id="Step_7"]
+script = ExtResource("2_step")
+goal = 10
+text = "Поставьте вспышки"
+hint = "C — пара вспышек. Они уводят чужой снаряд; запас — на панели"
+
+[sub_resource type="Resource" id="Step_8"]
+script = ExtResource("2_step")
+goal = 9
+text = "Сбейте оставшиеся мишени"
+hint = "Любым оружием. Дальняя пара — на радаре"
+
+[resource]
+script = ExtResource("1_mission")
+id = &"training_combat"
+display_name = "Обучение: бой"
+description = "Выбор цели, пушка, захват, пуск снаряда и вспышки."
+kind = 7
+order = 20
+aircraft_id = &"striker_s1"
+briefing = "Второй урок — стрельба. Впереди, в 6–14 км к северу, кружат четыре дрона-мишени; они не стреляют. Инструктор ведёт по шагам: выбрать цель, сбить мишень из пушки, захватить следующую снарядом, пустить снаряд, поставить вспышки.\n\nTab — выбрать цель перед носом, T — сбросить выбор. Пробел — пушка: ближе 1,5 км она сама доворачивает очередь, а круг у носа становится зелёным с надписью «ОГОНЬ». Enter — пуск снаряда, он уходит только по захваченной цели. C — вспышки.\n\nНа урок 15 минут. Провалить его можно, только разбив самолёт."
+time_limit = 900.0
+training_steps = Array[ExtResource("2_step")]([SubResource("Step_1"), SubResource("Step_2"), SubResource("Step_3"), SubResource("Step_4"), SubResource("Step_5"), SubResource("Step_6"), SubResource("Step_7"), SubResource("Step_8")])
+drone_orbits = Array[ExtResource("3_orbit")]([SubResource("Orbit_1"), SubResource("Orbit_2"), SubResource("Orbit_3"), SubResource("Orbit_4")])
+spawn_altitude = 2500.0
+spawn_speed = 220.0
+points_per_target = 50
+points_per_second_left = 0

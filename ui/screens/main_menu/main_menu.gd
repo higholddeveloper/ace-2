@@ -4,6 +4,7 @@ extends Control
 @onready var _single_mission: Button = %SingleMission
 @onready var _campaign: Button = %Campaign
 @onready var _duel: Button = %Duel
+@onready var _training: Button = %Training
 @onready var _hangar: Button = %Hangar
 @onready var _settings: Button = %Settings
 @onready var _quit: Button = %Quit
@@ -13,7 +14,8 @@ extends Control
 func _ready() -> void:
 	_single_mission.pressed.connect(func() -> void: SceneRouter.go_to(&"mission_briefing"))
 	_connect_stub(_campaign, "Кампания", 8, "Цепочка миссий с прогрессом и наградами.")
-	_duel.pressed.connect(func() -> void: SceneRouter.go_to(&"mission_briefing", {"duels": true}))
+	_duel.pressed.connect(func() -> void: SceneRouter.go_to(&"mission_briefing", {"list": &"duels"}))
+	_training.pressed.connect(func() -> void: SceneRouter.go_to(&"mission_briefing", {"list": &"training"}))
 	_hangar.pressed.connect(func() -> void: SceneRouter.go_to(&"hangar"))
 	_connect_stub(_settings, "Настройки", 7, "Графика, звук и управление.")
 	_quit.pressed.connect(get_tree().quit)

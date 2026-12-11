@@ -5,7 +5,8 @@ extends Control
 ## setup({duels = true}) показывает только дуэли (кнопка «Дуэль» в меню), без него — остальные задания.
 
 var _missions: Array[MissionDefinition] = []
-var _duels: bool = false
+## Какой список показан: missions, duels или training (MissionDefinition.list_id()).
+var _list_id: StringName = &"missions"
 var _selected: MissionDefinition
 var _list: VBoxContainer
 var _title: Label
@@ -15,7 +16,7 @@ var _launch: Button
 
 
 func setup(params: Dictionary) -> void:
-	_duels = params.get("duels", false)
+	_list_id = params.get("list", &"duels" if params.get("duels", false) else &"missions")
 
 
 func _ready() -> void:
@@ -23,7 +24,8 @@ func _ready() -> void:
 	_build()
 	if _missions.is_empty():
 		_title.text = "ЗАДАНИЙ НЕТ"
-		_briefing.text = "В data/missions/ нет ни одного задания%s." % (" вида «дуэль»" if _duels else "")
+		_briefing.text = "В data/missions/ нет ни одного задания%s." % {
+				&"duels": " вида «дуэль»", &"training": " вида «обучение»"}.get(_list_id, "")
 		_launch.disabled = true
 		return
 	var start := _missions[0]
@@ -43,7 +45,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _collect_missions() -> void:
 	for definition in ContentRegistry.get_all(&"missions"):
 		var mission := definition as MissionDefinition
-		if mission != null and mission.is_duel() == _duels:
+		if mission != null and mission.list_id() == _list_id:
 			_missions.append(mission)
 	_missions.sort_custom(func(a: MissionDefinition, b: MissionDefinition) -> bool:
 		return a.order < b.order if a.order != b.order else String(a.id) < String(b.id))
@@ -64,6 +66,13 @@ func _select(mission: MissionDefinition) -> void:
 			goal += "      ПРИКРЫТИЕ  %d" % escorts
 	elif mission.kind == MissionDefinition.Kind.PATROL:
 		goal = "ТОЧЕК  %d      ПРОТИВНИК  %d" % [mission.route_points.size(), mission.required_hits()]
+	elif mission.is_training():
+		goal = "ШАГОВ  %d" % mission.training_steps.size()
+		if mission.target_count() > 0:
+			goal += "      МИШЕНИ  %d" % mission.target_count()
+	elif mission.is_defense():
+		goal = "ПРОЧНОСТЬ ОБЪЕКТА  %d      ВОЛН  %d      ПРОТИВНИК  %d" % [mission.breach_limit(),
+				mission.wave_delays().size(), mission.required_hits()]
 	elif mission.is_escort():
 		var wingman := ContentRegistry.get_definition(&"aircraft", mission.escorted.aircraft_id)
 		goal = "ВЕДОМЫЙ  %s      ВОЛН АТАК  %d" % [
@@ -124,7 +133,7 @@ func _build() -> void:
 	margin.add_child(layout)
 
 	var header := Label.new()
-	header.text = "ДУЭЛЬ 1×1" if _duels else "ЗАДАНИЯ"
+	header.text = {&"duels": "ДУЭЛЬ 1×1", &"training": "ОБУЧЕНИЕ"}.get(_list_id, "ЗАДАНИЯ")
 	header.theme_type_variation = &"HeaderLabel"
 	layout.add_child(header)
 
