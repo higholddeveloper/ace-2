@@ -1,7 +1,8 @@
 class_name CockpitPanel
 extends Control
 ## Плоская приборная панель кабины по эскизу docs/sample_cabina.jpeg: окно фонаря сверху,
-## левая колонка (самолёт и состояние), ряд из пяти приборов и нижний ряд кнопок.
+## левая колонка (самолёт и состояние), ряд из пяти приборов (на месте компаса — полётная
+## карта) и нижний ряд кнопок.
 ## Раскладка задана в макете 1920×1080 и масштабируется целиком, чтобы круги оставались
 ## кругами; лишние поля по бокам закрашиваются фоном панели.
 
@@ -34,7 +35,7 @@ func _ready() -> void:
 	_add("StatusList", StatusList.new(), Rect2(24.0, 624.0, 258.0, 376.0))
 	_add("Radar", RadarScope.new(), Rect2(322.0, 582.0, 366.0, 312.0))
 	_add("Attitude", AttitudeBall.new(), Rect2(702.0, 582.0, 276.0, 312.0))
-	_add("Compass", CompassRose.new(), Rect2(992.0, 582.0, 262.0, 312.0))
+	_add("Map", PanelMap.new(), Rect2(992.0, 582.0, 262.0, 312.0))
 	_add("FlightData", FlightDataBlock.new(), Rect2(1268.0, 582.0, 352.0, 312.0))
 	_add("Throttle", ThrottleGauge.new(), Rect2(1634.0, 582.0, 268.0, 312.0))
 	_add("ControlStrip", ControlStrip.new(), Rect2(318.0, 910.0, 1248.0, 158.0))

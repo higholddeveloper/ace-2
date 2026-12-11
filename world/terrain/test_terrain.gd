@@ -30,6 +30,28 @@ func get_height(x: float, z: float) -> float:
 	return value * value * MAX_HEIGHT * mask
 
 
+## Высота поверхности сетки рельефа в точке, м: как у треугольников меша и коллизии
+## (get_height даёт гладкий шум, а сетка между узлами плоская). На ней стоят наземные мишени.
+func surface_height(x: float, z: float) -> float:
+	var half := CELLS * CELL_SIZE * 0.5
+	var u := clampf((x + half) / CELL_SIZE, 0.0, CELLS - 0.001)
+	var v := clampf((z + half) / CELL_SIZE, 0.0, CELLS - 0.001)
+	var column := floori(u)
+	var row := floori(v)
+	var fu := u - column
+	var fv := v - row
+	var x0 := column * CELL_SIZE - half
+	var z0 := row * CELL_SIZE - half
+	var top_left := get_height(x0, z0)
+	var top_right := get_height(x0 + CELL_SIZE, z0)
+	var bottom_left := get_height(x0, z0 + CELL_SIZE)
+	# Диагональ клетки идёт из верхнего правого узла в нижний левый, как в _build().
+	if fu + fv <= 1.0:
+		return top_left + (top_right - top_left) * fu + (bottom_left - top_left) * fv
+	var bottom_right := get_height(x0 + CELL_SIZE, z0 + CELL_SIZE)
+	return bottom_right + (bottom_left - bottom_right) * (1.0 - fu) + (top_right - bottom_right) * (1.0 - fv)
+
+
 func _build() -> void:
 	var count := CELLS + 1
 	var half := CELLS * CELL_SIZE * 0.5

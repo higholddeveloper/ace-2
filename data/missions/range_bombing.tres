@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/weapon_definition.gd" id="2_weapon_script"]
+[ext_resource type="Resource" path="res://data/weapons/chase_dart.tres" id="3_chase_dart"]
+[ext_resource type="Resource" path="res://data/weapons/heavy_drop.tres" id="4_heavy_drop"]
+
+[resource]
+script = ExtResource("1_mission")
+id = &"range_bombing"
+display_name = "Наземные мишени"
+description = "Разбить бомбами четыре наземные мишени за пять минут."
+kind = 1
+order = 20
+aircraft_id = &"striker_s1"
+briefing = "К северу от аэродрома, в 8–14 км, стоят четыре наземные мишени: блоки с белыми полосами на крыше в розовом кольце. На карте они отмечены точками. Радар их не видит, ищите глазами и по карте.
+
+На подвеске две ракеты и четыре бомбы. Клавиша X переключает ВОЗДУХ / ЗЕМЛЯ. В режиме ЗЕМЛЯ на стекле появляется бомбовый прицел: кружок показывает, куда упадёт бомба, если сбросить её сейчас. Наведите кружок на мишень и нажмите Enter. Бомба падает по дуге, поэтому сбрасывайте её с пологого пикирования или в горизонтальном полёте.
+
+Если самолёт выбудет, задание будет провалено. Очки начисляются за каждую мишень, а при выполнении — ещё и за оставшееся время."
+time_limit = 300.0
+targets_required = 0
+ground_targets = PackedVector2Array(-600, -8000, 500, -8600, -200, -11500, 900, -13500)
+loadout = Array[ExtResource("2_weapon_script")]([ExtResource("3_chase_dart"), ExtResource("3_chase_dart"), ExtResource("4_heavy_drop"), ExtResource("4_heavy_drop"), ExtResource("4_heavy_drop"), ExtResource("4_heavy_drop")])
+spawn_altitude = 1500.0
+spawn_speed = 200.0
+points_per_target = 150
+points_per_second_left = 2

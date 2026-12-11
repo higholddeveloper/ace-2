@@ -1,8 +1,11 @@
 class_name WeaponSystem
 extends Node
-## Оснащение самолёта: пушка, подвесные снаряды, выбор цели и захват. Читает команды из
-## ControlInput. Снаряд можно пустить только по захваченной цели: цель должна быть
-## в конусе перед носом и в пределах дальности захвата снаряда.
+## Оснащение самолёта: пушка, подвесные снаряды и бомбы, выбор цели и захват. Читает команды
+## из ControlInput. Клавиша X перебирает типы на подвеске; от выбранного типа зависит режим:
+## «ВОЗДУХ» (снаряд, пуск только по захваченной цели в конусе перед носом и в пределах
+## дальности захвата) или «ЗЕМЛЯ» (бомба, сброс без захвата, точку падения показывает прицел).
+
+enum Mode { AIR, GROUND }
 
 const GUN_OFFSET := Vector3(0.0, 0.15, -4.8)
 const LOCK_CONE_DEG := 25.0
@@ -16,7 +19,7 @@ var gun_definition: WeaponDefinition
 var gun_ammo: int = 0
 ## Что висит на каждой точке подвески; null — пусто или уже пущено.
 var stores: Array[WeaponDefinition] = []
-## Выбранный тип снаряды (индекс в available_projectiles()).
+## Выбранный тип на подвеске (индекс в available_types()).
 var selected_index: int = 0
 var designated: Trackable
 var locked: bool = false
@@ -26,6 +29,8 @@ var _gun_budget: float = 0.0
 var _was_firing: bool = false
 var _store_visuals: Array[MeshInstance3D] = []
 var _registry: TargetRegistry
+## Загрузка задания вместо штатной; пусто — штатная (default_weapons самолёта).
+var _loadout: Array[WeaponDefinition] = []
 
 
 func setup(owner_aircraft: Aircraft) -> void:
@@ -43,15 +48,72 @@ func setup(owner_aircraft: Aircraft) -> void:
 func reset() -> void:
 	gun_ammo = gun_definition.ammo if gun_definition != null else 0
 	var hardpoints := aircraft.definition.hardpoints
+	var loadout := loadout_list()
 	stores.clear()
 	for index in hardpoints.size():
 		var weapon: WeaponDefinition = null
-		if index < aircraft.definition.default_weapons.size():
-			weapon = aircraft.definition.default_weapons[index]
+		if index < loadout.size() and hardpoints[index].accepts(loadout[index]):
+			weapon = loadout[index]
 		stores.append(weapon)
 	selected_index = 0
 	_clear_designation()
 	_refresh_visuals()
+
+
+## Загрузка по точкам подвески: задания (set_loadout) или штатная.
+func loadout_list() -> Array[WeaponDefinition]:
+	return _loadout if not _loadout.is_empty() else aircraft.definition.default_weapons
+
+
+## Своя загрузка для задания (по точкам подвески, null — пусто); пустой список — штатная.
+## Подвеска сразу перезаряжается.
+func set_loadout(weapons: Array[WeaponDefinition]) -> void:
+	_loadout = weapons.duplicate()
+	reset()
+
+
+## Типы на подвеске (снаряды и бомбы), которые ещё не израсходованы, без повторов, по порядку точек.
+func available_types() -> Array[WeaponDefinition]:
+	var result: Array[WeaponDefinition] = []
+	for weapon in stores:
+		if weapon != null and (weapon.is_tracking() or weapon.is_bomb()) and not result.has(weapon):
+			result.append(weapon)
+	return result
+
+
+## Выбранный тип на подвеске или null, если всё израсходовано.
+func selected_weapon() -> WeaponDefinition:
+	var available := available_types()
+	if available.is_empty():
+		return null
+	return available[clampi(selected_index, 0, available.size() - 1)]
+
+
+## Режим по выбранному типу: бомба — «ЗЕМЛЯ», иначе «ВОЗДУХ».
+func mode() -> Mode:
+	return Mode.GROUND if selected_bomb() != null else Mode.AIR
+
+
+func selected_bomb() -> WeaponDefinition:
+	var weapon := selected_weapon()
+	return weapon if weapon != null and weapon.is_bomb() else null
+
+
+## Предусмотрены ли бомбы в загрузке, даже если уже все сброшены.
+func carries_bombs() -> bool:
+	for weapon in loadout_list():
+		if weapon != null and weapon.is_bomb():
+			return true
+	return false
+
+
+## Бомбы всех типов, которые ещё висят.
+func bomb_count() -> int:
+	var count := 0
+	for weapon in stores:
+		if weapon != null and weapon.is_bomb():
+			count += 1
+	return count
 
 
 ## Типы снарядов, которые ещё есть на подвеске, без повторов.
@@ -65,7 +127,7 @@ func available_projectiles() -> Array[WeaponDefinition]:
 
 ## Предусмотрены ли у самолёта самонаводящиеся снаряды (по штатной загрузке), даже если уже все пущены.
 func carries_projectiles() -> bool:
-	for weapon in aircraft.definition.default_weapons:
+	for weapon in loadout_list():
 		if weapon != null and weapon.is_tracking():
 			return true
 	return false
@@ -75,11 +137,32 @@ func count_of(weapon: WeaponDefinition) -> int:
 	return stores.count(weapon)
 
 
+## Выбранный тип, если это снаряд; при выбранной бомбе — null (захват не нужен).
 func selected_projectile() -> WeaponDefinition:
-	var available := available_projectiles()
-	if available.is_empty():
-		return null
-	return available[clampi(selected_index, 0, available.size() - 1)]
+	var weapon := selected_weapon()
+	return weapon if weapon != null and weapon.is_tracking() else null
+
+
+## Откуда и с какой скоростью упадёт следующая бомба выбранного типа: {"start", "velocity"}
+## или пустой словарь, если бомба не выбрана.
+func next_release() -> Dictionary:
+	var bomb := selected_bomb()
+	if bomb == null:
+		return {}
+	var slot := stores.find(bomb)
+	var transform := aircraft.global_transform
+	return {"start": transform * aircraft.definition.hardpoints[slot].position,
+			"velocity": aircraft.linear_velocity + Bomb.RELEASE_PUSH}
+
+
+## Расчётная точка падения следующей бомбы: {"point", "time"} или пустой словарь
+## (бомба не выбрана или за минуту падения ни во что не попадает).
+func predict_bomb_impact() -> Dictionary:
+	var release := next_release()
+	if release.is_empty() or not aircraft.is_inside_tree():
+		return {}
+	var exclude: Array[RID] = [aircraft.get_rid()]
+	return Bomb.predict_impact(aircraft.get_world_3d().direct_space_state, release["start"], release["velocity"], exclude)
 
 
 func stores_mass() -> float:
@@ -127,9 +210,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if _registry == null:
 		_registry = TargetRegistry.find(self)
+	_forget_eliminated_target()
 
 	if control.consume(ControlInput.WEAPON_NEXT):
-		var count := available_projectiles().size()
+		var count := available_types().size()
 		if count > 0:
 			selected_index = (selected_index + 1) % count
 	if control.consume(ControlInput.TARGET_NEXT):
@@ -140,7 +224,10 @@ func _physics_process(delta: float) -> void:
 	_update_lock()
 	_update_gun(delta, control.fire_gun)
 	if control.consume(ControlInput.FIRE_WEAPON):
-		_launch_projectile()
+		if selected_bomb() != null:
+			_drop_bomb()
+		else:
+			_launch_projectile()
 
 
 ## Выбор цели: ближайший маркер в конусе перед носом. Повторное нажатие берёт следующий
@@ -151,8 +238,20 @@ func _designate_next() -> void:
 	if candidates.is_empty():
 		_clear_designation()
 		return
-	var index := candidates.find(designated)
+	_forget_eliminated_target()
+	var index := candidates.find(designated) if designated != null else -1
 	designated = candidates[(index + 1) % candidates.size()]
+
+
+## Выбранная цель выбыла из игры (узел освобождён): забываем её до любых обращений к ней,
+## иначе поиск по типизированному массиву целей падает на освобождённом объекте.
+func _forget_eliminated_target() -> void:
+	if is_instance_valid(designated):
+		return
+	designated = null
+	if locked:
+		locked = false
+		EventBus.lock_lost.emit(aircraft)
 
 
 ## Маркеры, из которых выбирают цель: цель → её отображаемая точка. Это контакты радара
@@ -197,8 +296,7 @@ func _clear_designation() -> void:
 
 ## Захват: цель в конусе перед носом и ближе предельной дальности захвата.
 func _update_lock() -> void:
-	if designated != null and not is_instance_valid(designated):
-		designated = null
+	_forget_eliminated_target()
 	var can_lock := false
 	var projectile := selected_projectile()
 	if designated != null and projectile != null:
@@ -272,7 +370,22 @@ func _launch_projectile() -> void:
 	EventBus.projectile_launched.emit(projectile, designated.body)
 
 
-# --- Подвесные снаряды на модели ---
+func _drop_bomb() -> void:
+	var weapon := selected_bomb()
+	if weapon == null:
+		return
+	var release := next_release()
+	var slot := stores.find(weapon)
+	var bomb := Bomb.new()
+	bomb.name = "Bomb"
+	bomb.drop_setup(weapon, aircraft, release["start"], release["velocity"])
+	aircraft.get_parent().add_child(bomb)
+	stores[slot] = null
+	_refresh_visuals()
+	EventBus.weapon_fired.emit(aircraft, weapon.id)
+
+
+# --- Подвесные снаряды и бомбы на модели ---
 
 func _build_visuals() -> void:
 	var model := aircraft.get_node_or_null("Model") as Node3D
@@ -283,10 +396,6 @@ func _build_visuals() -> void:
 	material.metallic = 0.3
 	for hardpoint in aircraft.definition.hardpoints:
 		var visual := MeshInstance3D.new()
-		var mesh := CapsuleMesh.new()
-		mesh.radius = 0.09
-		mesh.height = 2.9
-		visual.mesh = mesh
 		visual.material_override = material
 		visual.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		visual.position = hardpoint.position
@@ -296,4 +405,15 @@ func _build_visuals() -> void:
 
 func _refresh_visuals() -> void:
 	for index in _store_visuals.size():
-		_store_visuals[index].visible = index < stores.size() and stores[index] != null
+		var weapon: WeaponDefinition = stores[index] if index < stores.size() else null
+		var visual := _store_visuals[index]
+		visual.visible = weapon != null
+		if weapon == null:
+			continue
+		var mesh := visual.mesh as CapsuleMesh
+		if mesh == null:
+			mesh = CapsuleMesh.new()
+			visual.mesh = mesh
+		# Бомба толще и короче снаряда.
+		mesh.radius = 0.22 if weapon.is_bomb() else 0.09
+		mesh.height = 2.2 if weapon.is_bomb() else 2.9

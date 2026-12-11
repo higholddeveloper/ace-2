@@ -9,6 +9,8 @@ const AIRCRAFT_SCENE := preload("res://entities/aircraft/aircraft.tscn")
 const DEFAULT_AIRCRAFT_ID := &"striker_s1"
 const RESPAWN_DELAY := 3.0
 const DEBUG_KEYS: Array[StringName] = [&"Скорость", &"Высота", &"Атака", &"Перегрузка", &"Тяга"]
+## Группа полётной сцены: по ней приборы кабины (карта) находят сцену.
+const GROUP := &"flight_stage"
 
 var aircraft_id: StringName = DEFAULT_AIRCRAFT_ID
 var spawn_altitude: float = 2000.0
@@ -22,15 +24,20 @@ var _cockpit: Cockpit
 var _hud: Hud
 var _in_cockpit: bool = false
 var _respawn_timer: SceneTreeTimer
+## Зоны мишеней для полётной карты: имя мишени → зона.
+var _map_zones: Dictionary[String, MapZone] = {}
+var _terrain: TestTerrain
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	var definition := ContentRegistry.get_definition(&"aircraft", aircraft_id) as AircraftDefinition
 	if definition == null:
 		push_error("%s: нет самолёта «%s» в ContentRegistry" % [name, aircraft_id])
 		return
 
-	add_child(TestTerrain.new())
+	_terrain = TestTerrain.new()
+	add_child(_terrain)
 	add_child(TargetRegistry.new())
 	_build_environment()
 
@@ -123,7 +130,7 @@ func _on_aircraft_eliminated() -> void:
 
 
 func _hint_text() -> String:
-	return "S/W тангаж  A/D крен  Q/E рыскание  Shift/Ctrl тяга  Пробел пушка  Tab цель  T сброс цели  Enter снаряд  X оружие  C вспышки  F масштаб РЛС  V вид  Esc выход"
+	return "S/W тангаж  A/D крен  Q/E рыскание  Shift/Ctrl тяга  Пробел пушка  Tab цель  T сброс цели  Enter пуск/сброс  X снаряд/бомба  C вспышки  F масштаб РЛС  V вид  Esc выход"
 
 
 # --- Общая работа сцены ---
@@ -143,7 +150,42 @@ func _spawn_drone(drone_name: String, center: Vector3, radius: float, speed: flo
 	drone.name = drone_name
 	add_child(drone)
 	drone.setup_orbit(center, radius, speed, start_angle)
+	_register_map_zone(drone_name, center, radius, drone)
 	return drone
+
+
+## Наземная мишень на земле в точке (x, z) карты; высоту берёт у рельефа.
+func _spawn_ground_target(target_name: String, at: Vector2, yaw_deg: float = 0.0) -> GroundTarget:
+	var target := GroundTarget.new()
+	target.name = target_name
+	add_child(target)
+	target.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), Vector3(at.x, ground_height(at), at.y))
+	if _map_zones.has(target_name):
+		_map_zones[target_name].attach(target)
+	else:
+		_map_zones[target_name] = MapZone.new(at, GroundTarget.RING_RADIUS, target, MapZone.Kind.POINT)
+	return target
+
+
+## Высота рельефа в точке (x, z), м.
+func ground_height(at: Vector2) -> float:
+	return _terrain.surface_height(at.x, at.y) if _terrain != null else 0.0
+
+
+## Зоны мишеней для полётной карты, в порядке появления.
+func map_zones() -> Array[MapZone]:
+	var zones: Array[MapZone] = []
+	zones.assign(_map_zones.values())
+	return zones
+
+
+## Отмечает на карте район орбиты мишени. Мишень с тем же именем (повторное появление)
+## занимает свою прежнюю зону.
+func _register_map_zone(target_name: String, center: Vector3, radius: float, target: Node) -> void:
+	if _map_zones.has(target_name):
+		_map_zones[target_name].attach(target)
+	else:
+		_map_zones[target_name] = MapZone.new(Vector2(center.x, center.z), radius, target)
 
 
 ## Вид из кабины или из-за самолёта; HUD проецируется активной камерой.

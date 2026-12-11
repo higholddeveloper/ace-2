@@ -1,5 +1,6 @@
 extends FlightStage
-## Полётная сцена задания: всё из FlightStage плюс мишени и условия из MissionDefinition.
+## Полётная сцена задания: всё из FlightStage плюс мишени (дроны и наземные), загрузка
+## и условия из MissionDefinition.
 ## Самолёт не возвращается после выбывания: это провал задания. По итогам на экране
 ## остаётся надпись, и через RESULTS_DELAY открывается экран результатов.
 ## Параметры setup(): mission_id (по умолчанию GameSession.mission_id).
@@ -45,6 +46,11 @@ func _build_stage() -> void:
 		var drone := _spawn_drone("Drone%d" % index, orbit.center, orbit.radius, orbit.speed,
 				deg_to_rad(orbit.start_angle_deg))
 		drone.removed.connect(runner.register_hit)
+	for index in mission.ground_targets.size():
+		var target := _spawn_ground_target("Ground%d" % index, mission.ground_targets[index], 30.0 * index)
+		target.removed.connect(runner.register_hit)
+	if not mission.loadout.is_empty():
+		_aircraft.weapon_system.set_loadout(mission.loadout)
 
 
 func _on_stage_ready() -> void:

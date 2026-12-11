@@ -182,6 +182,61 @@ func draw_orbit_icon(center: Vector2, color: Color) -> void:
 	draw_circle(center + Vector2(cos(0.9) * 40.0, sin(0.9) * 13.0).rotated(deg_to_rad(-20.0)), 6.0, color)
 
 
+## Силуэт снаряда сбоку, носом вправо: корпус с острым носом, крылышки у носа и оперение.
+## length — длина по горизонтали в пикселях.
+func draw_missile_icon(center: Vector2, length: float, color: Color) -> void:
+	var half := length * 0.5
+	var radius := length * 0.055
+	var body := PackedVector2Array([
+		center + Vector2(half, 0.0),
+		center + Vector2(half - length * 0.16, -radius),
+		center + Vector2(-half, -radius),
+		center + Vector2(-half, radius),
+		center + Vector2(half - length * 0.16, radius),
+	])
+	draw_colored_polygon(body, color)
+	for side: float in [-1.0, 1.0]:
+		# Крылышки за головной частью и оперение у хвоста.
+		var canard_root := center + Vector2(half - length * 0.3, side * radius)
+		draw_colored_polygon(PackedVector2Array([canard_root, canard_root + Vector2(-length * 0.08, side * length * 0.08),
+				canard_root + Vector2(-length * 0.12, side * length * 0.08), canard_root + Vector2(-length * 0.1, 0.0)]), color)
+		var tail_root := center + Vector2(-half + length * 0.16, side * radius)
+		draw_colored_polygon(PackedVector2Array([tail_root, tail_root + Vector2(-length * 0.12, side * length * 0.13),
+				tail_root + Vector2(-length * 0.17, side * length * 0.13), tail_root + Vector2(-length * 0.16, 0.0)]), color)
+	draw_line(center + Vector2(half - length * 0.16, -radius), center + Vector2(half - length * 0.16, radius),
+			Palette.SCREEN, 2.0)
+
+
+## Силуэт бомбы сбоку, носом вправо: толстый корпус-капля и коробчатый стабилизатор.
+func draw_bomb_icon(center: Vector2, length: float, color: Color) -> void:
+	var half := length * 0.5
+	var radius := length * 0.15
+	var body := PackedVector2Array()
+	# Корпус: полуокружность носа, цилиндр, сужение к хвосту.
+	var nose := center + Vector2(half - radius, 0.0)
+	for index in 13:
+		var angle := -PI * 0.5 + PI * index / 12.0
+		body.append(nose + Vector2(cos(angle), sin(angle)) * radius)
+	body.append(center + Vector2(-half * 0.35, radius))
+	body.append(center + Vector2(-half * 0.75, radius * 0.35))
+	body.append(center + Vector2(-half * 0.75, -radius * 0.35))
+	body.append(center + Vector2(-half * 0.35, -radius))
+	draw_colored_polygon(body, color)
+	var fin := Rect2(center + Vector2(-half, -radius * 1.1), Vector2(half * 0.32, radius * 2.2))
+	draw_rect(fin, color, false, maxf(2.0, length * 0.03))
+	draw_line(center + Vector2(-half * 0.75, 0.0), center + Vector2(-half, 0.0), color, maxf(2.0, length * 0.03))
+	# Поясок на корпусе.
+	draw_line(center + Vector2(half * 0.2, -radius), center + Vector2(half * 0.2, radius), Palette.SCREEN, 2.0)
+
+
+## Значок оружия: снаряд или бомба по типу.
+func draw_weapon_icon(center: Vector2, length: float, weapon: WeaponDefinition, color: Color) -> void:
+	if weapon != null and weapon.is_bomb():
+		draw_bomb_icon(center, length * 0.8, color)
+	else:
+		draw_missile_icon(center, length, color)
+
+
 ## Метка-«булавка» на карте: острие в точке at.
 func draw_pin(at: Vector2, color: Color) -> void:
 	var head := at + Vector2(0.0, -17.0)

@@ -1,10 +1,11 @@
 class_name MissionDefinition
 extends ContentDefinition
 ## Задание: брифинг, условия и очки. Лежит в data/missions/ и появляется в списке
-## заданий автоматически. Пока есть один вид — мишени на полигоне: сбить нужное число
-## дронов, пока не вышло время.
+## заданий автоматически. Виды: мишени на полигоне (дроны на орбитах) и наземные мишени
+## (неподвижные блоки на земле, под бомбы). Нужно выбить заданное число мишеней,
+## пока не вышло время; в одном задании можно смешивать оба вида.
 
-enum Kind { TARGET_RANGE }
+enum Kind { TARGET_RANGE, GROUND_RANGE }
 
 @export var kind: Kind = Kind.TARGET_RANGE
 ## Место в списке заданий (меньше — выше).
@@ -18,6 +19,12 @@ enum Kind { TARGET_RANGE }
 ## Сколько мишеней сбить; 0 — все.
 @export var targets_required: int = 0
 @export var drone_orbits: Array[DroneOrbit] = []
+## Наземные мишени: точки (x, z) на карте, высоту даёт рельеф.
+@export var ground_targets: PackedVector2Array = PackedVector2Array()
+
+@export_group("Оснащение")
+## Загрузка по точкам подвески самолёта (null — пусто); пусто — штатная загрузка.
+@export var loadout: Array[WeaponDefinition] = []
 
 @export_group("Старт")
 @export var spawn_altitude: float = 2000.0  ## м
@@ -29,11 +36,16 @@ enum Kind { TARGET_RANGE }
 @export var points_per_second_left: int = 2
 
 
-## Сколько мишеней нужно сбить для выполнения.
+## Всего мишеней в задании: дроны и наземные.
+func target_count() -> int:
+	return drone_orbits.size() + ground_targets.size()
+
+
+## Сколько мишеней нужно выбить для выполнения.
 func required_hits() -> int:
 	if targets_required <= 0:
-		return drone_orbits.size()
-	return mini(targets_required, drone_orbits.size())
+		return target_count()
+	return mini(targets_required, target_count())
 
 
 func validate() -> PackedStringArray:
@@ -44,10 +56,10 @@ func validate() -> PackedStringArray:
 		problems.append("не задан aircraft_id")
 	if time_limit <= 0.0:
 		problems.append("time_limit должен быть больше нуля")
-	if drone_orbits.is_empty():
-		problems.append("нет ни одной мишени (drone_orbits)")
-	if targets_required > drone_orbits.size():
-		problems.append("targets_required (%d) больше числа мишеней (%d)" % [targets_required, drone_orbits.size()])
+	if target_count() == 0:
+		problems.append("нет ни одной мишени (drone_orbits, ground_targets)")
+	if targets_required > target_count():
+		problems.append("targets_required (%d) больше числа мишеней (%d)" % [targets_required, target_count()])
 	for orbit: DroneOrbit in drone_orbits:
 		if orbit == null:
 			problems.append("пустая запись в drone_orbits")

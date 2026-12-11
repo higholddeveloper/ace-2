@@ -31,7 +31,7 @@ func _run() -> void:
 	print("\n== Цель за пределами видимости (25 км прямо по курсу)")
 	var ahead := _drone(Vector3(0.0, 2000.0, -25000.0))
 	var behind := _drone(Vector3(0.0, 2000.0, 8000.0))
-	var far := _drone(Vector3(0.0, 2000.0, -90000.0))
+	var far := _drone(Vector3(0.0, 2000.0, -130000.0))
 	var side := _drone(Vector3(30000.0, 2000.0, -5000.0))
 	await _seconds(radar.definition.scan_period * 1.5)
 	_check(radar.contact_for(ahead) != null, "цель впереди обнаружена")

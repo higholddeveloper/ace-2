@@ -1,7 +1,7 @@
 class_name StatusList
 extends PanelGauge
 ## Список состояния в левой колонке: квадрат-индикатор (зелёный, жёлтый, красный),
-## подпись и полоска запаса для двигателя, пушки, снарядов, вспышек и перегрузки.
+## подпись и полоска запаса для двигателя, пушки, снарядов, бомб, вспышек и перегрузки.
 
 
 func _init() -> void:
@@ -16,7 +16,7 @@ func _draw_content() -> void:
 	var rows := _rows()
 	for index in rows.size():
 		var row: Array = rows[index]
-		var y := inner.position.y + 92.0 + index * 54.0
+		var y := inner.position.y + 92.0 + index * (54.0 if rows.size() <= 5 else 47.0)
 		var indicator: Color = row[2]
 		draw_rect(Rect2(Vector2(inner.position.x + 18.0, y - 14.0), Vector2(22.0, 22.0)), indicator)
 		text(Vector2(inner.position.x + 56.0, y - 6.0), row[0] as String, HORIZONTAL_ALIGNMENT_LEFT, 14, Palette.TEXT)
@@ -44,17 +44,20 @@ func _rows() -> Array:
 		var ammo := float(weapons.gun_ammo) / weapons.gun_definition.ammo
 		rows.append(["ПУШКА  %d" % weapons.gun_ammo, ammo, Palette.stock_color(ammo, Palette.OK)])
 
-	var capacity := 0
-	for weapon in aircraft.definition.default_weapons:
-		if weapon != null:
-			capacity += 1
-	if capacity > 0:
+	# Снаряды и бомбы отдельными строками: загружено сейчас против загрузки вылета.
+	for bombs: bool in [false, true]:
+		var capacity := 0
+		for weapon in weapons.loadout_list():
+			if weapon != null and weapon.is_bomb() == bombs:
+				capacity += 1
+		if capacity == 0:
+			continue
 		var loaded := 0
 		for weapon in weapons.stores:
-			if weapon != null:
+			if weapon != null and weapon.is_bomb() == bombs:
 				loaded += 1
 		var share := float(loaded) / capacity
-		rows.append(["СНАРЯДЫ  %d" % loaded, share, Palette.stock_color(share, Palette.OK, 0.3)])
+		rows.append(["%s  %d" % ["БОМБЫ" if bombs else "СНАРЯДЫ", loaded], share, Palette.stock_color(share, Palette.OK, 0.3)])
 
 	var flashes := aircraft.definition.flash_count
 	if flashes > 0:

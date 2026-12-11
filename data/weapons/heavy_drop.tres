@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/weapon_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"heavy_drop"
+display_name = "Heavy Drop"
+description = "Бомба свободного падения: сбрасывается без захвата, падает по дуге и срабатывает при ударе о землю."
+category = 3
+tags = PackedStringArray("ground", "drop")
+mass = 230.0
+damage = 400.0
+blast_radius = 60.0

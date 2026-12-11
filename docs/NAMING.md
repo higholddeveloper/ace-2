@@ -18,5 +18,10 @@
 | Радиус срабатывания рядом с целью | `hit_radius`, `ready_time` | `steering_params.gd` |
 | Условный размер цели для радара | `radar_size`, `reference_size` | `aircraft_definition.gd`, `radar_definition.gd` |
 | Предупреждение «вспышки вышли» | `flash_out` | `warning_system.gd` |
+| Бомба свободного падения | `Bomb`, `heavy_drop` (`data/weapons/heavy_drop.tres`), `Category.BOMB`, `is_bomb()`, тег `drop` | `entities/weapons/bomb.gd` |
+| Расчётная точка падения бомбы | `Bomb.predict_impact()`, `WeaponSystem.predict_bomb_impact()` | `bomb.gd`, `weapon_system.gd` |
+| Режим оснащения ВОЗДУХ / ЗЕМЛЯ | `WeaponSystem.Mode.AIR`, `Mode.GROUND`, `mode()` | `weapon_system.gd` |
+| Загрузка задания | `MissionDefinition.loadout`, `WeaponSystem.set_loadout()` | `mission_definition.gd`, `weapon_system.gd` |
+| Наземная мишень | `GroundTarget`, группа `ground_target`, `MapZone.Kind.POINT` | `entities/targets/ground_target.gd` |
 
 Правило для нового кода: слово `projectile` означает снаряд, который сам доворачивает к цели. Для пуль пушки используй `bullet`.

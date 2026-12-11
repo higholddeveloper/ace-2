@@ -86,7 +86,13 @@ func _run() -> void:
 	print("\n== Снаряд")
 	if _aircraft.weapon_system.designated == null:
 		await _tap(&"target_next")
-	await _wait_until(func() -> bool: return _aircraft.weapon_system.locked, 3.0)
+	# Радар видит на 100 км, и Tab может выбрать дальнюю мишень вне дальности захвата:
+	# перебираем цели, пока не появится захват.
+	for attempt in 5:
+		await _wait_until(func() -> bool: return _aircraft.weapon_system.locked, 3.0)
+		if _aircraft.weapon_system.locked:
+			break
+		await _tap(&"target_next")
 	print("  цель выбрана: %s, захват: %s" % [_aircraft.weapon_system.designated != null, _aircraft.weapon_system.locked])
 	_check(_aircraft.weapon_system.locked, "перед пуском есть захват цели")
 	var rounds_before := _rounds()

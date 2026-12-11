@@ -21,6 +21,13 @@ const TAPE_HALF_HEIGHT := 130.0
 const TAPE_OFFSET := 330.0
 const GLOW_ALPHA := 0.16
 const GLOW_WIDTH := 4.0
+const TARGET_MARKER_NEAR := 18.0  ## половина рамки невыбранной цели ближе TARGET_MARKER_NEAR_RANGE
+const TARGET_MARKER_FAR := 13.0
+const TARGET_MARKER_NEAR_RANGE := 8000.0
+const MARKER_LINE_WIDTH := 3.0
+const MARKER_OUTLINE_WIDTH := 7.0
+const GROUND_MARKER_RANGE := 20000.0  ## м, дальше метки наземных мишеней не рисуются
+const SIGHT_RADIUS := 20.0  ## радиус кружка бомбового прицела
 ## Окно фонаря: шкала курса и рамки скорости и высоты (пиксели от центра окна).
 const WINDOW_HEADING_Y := 66.0
 const WINDOW_HEADING_HALF_WIDTH := 336.0
@@ -78,7 +85,9 @@ func _draw() -> void:
 		_draw_window_heading(center, heading, color)
 		_draw_readout_box(center + Vector2(-WINDOW_BOX_OFFSET.x, WINDOW_BOX_OFFSET.y), "%d" % roundi(speed_kmh), color, true)
 		_draw_readout_box(center + WINDOW_BOX_OFFSET, "%d" % roundi(altitude), color, true)
+		_draw_ground_targets()
 		_draw_targets(color)
+		_draw_bomb_sight()
 		_draw_checkpoint()
 		_draw_window_warnings()
 		_draw_mission_banner()
@@ -99,7 +108,9 @@ func _draw() -> void:
 				"Р %d" % roundi(radar_altitude), HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE + 2, color)
 
 	_draw_status_block(model, color)
+	_draw_ground_targets()
 	_draw_targets(color)
+	_draw_bomb_sight()
 	_draw_checkpoint()
 	_draw_weapons_block(color)
 	_draw_warnings(center)
@@ -294,19 +305,122 @@ func _draw_targets(color: Color) -> void:
 			var locked := weapons.locked
 			var box_color := Palette.OK if locked else Palette.CAUTION
 			var half := 26.0
-			_corner_box(screen, half, box_color)
-			_text(screen + Vector2(0.0, half + 24.0), "%.1f км" % (distance / 1000.0),
-					HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, box_color)
+			_corner_box(screen, half, box_color, true)
+			_outlined_text(screen + Vector2(0.0, half + 24.0), "%.1f км" % (distance / 1000.0), box_color)
 			if locked:
-				_text(screen + Vector2(0.0, -half - 10.0), "ЗАХВАТ", HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, box_color)
+				_outlined_text(screen + Vector2(0.0, -half - 10.0), "ЗАХВАТ", box_color)
 			var lead: Variant = weapons.lead_point() if distance < 2500.0 else null
 			if lead != null and not camera.is_position_behind(lead as Vector3):
 				var pipper := _screen(lead as Vector3)
-				draw_arc(pipper, 18.0, 0.0, TAU, 32, Color(Palette.CAUTION, GLOW_ALPHA), 2.0 + GLOW_WIDTH, true)
+				draw_arc(pipper, 18.0, 0.0, TAU, 32, Palette.OUTLINE, MARKER_OUTLINE_WIDTH - 2.0, true)
 				draw_arc(pipper, 18.0, 0.0, TAU, 32, Palette.CAUTION, 2.0, true)
 				draw_circle(pipper, 2.0, Palette.CAUTION)
-		elif distance < 8000.0:
-			_corner_box(screen, 12.0, Color(color, 0.6))
+		else:
+			# Невыбранная цель: пурпурная рамка с тёмной обводкой, ближе — крупнее.
+			var half := TARGET_MARKER_NEAR if distance < TARGET_MARKER_NEAR_RANGE else TARGET_MARKER_FAR
+			_corner_box(screen, half, Palette.TARGET, true)
+			draw_circle(screen, 4.0, Palette.OUTLINE)
+			draw_circle(screen, 2.5, Palette.TARGET)
+			_outlined_text(screen + Vector2(0.0, half + 20.0), "%.1f" % (distance / 1000.0), Palette.TARGET)
+
+
+## Наземные мишени: пурпурный ромб с обводкой и дальностью. Радар их не видит,
+## метка — подсказка по точке из задания, видна в пределах GROUND_MARKER_RANGE.
+func _draw_ground_targets() -> void:
+	if not aircraft.alive:
+		return
+	var origin := aircraft.global_position
+	for node in get_tree().get_nodes_in_group(GroundTarget.GROUP):
+		var target := node as GroundTarget
+		if target == null or target.is_queued_for_deletion():
+			continue
+		var position := target.aim_point()
+		var distance := origin.distance_to(position)
+		if distance > GROUND_MARKER_RANGE or camera.is_position_behind(position):
+			continue
+		var at := _screen(position)
+		var half := 14.0 if distance > 6000.0 else 18.0
+		var corners: PackedVector2Array = [at + Vector2(0.0, -half), at + Vector2(half, 0.0),
+				at + Vector2(0.0, half), at + Vector2(-half, 0.0), at + Vector2(0.0, -half)]
+		draw_polyline(corners, Palette.OUTLINE, MARKER_OUTLINE_WIDTH, true)
+		draw_polyline(corners, Palette.TARGET, MARKER_LINE_WIDTH, true)
+		_outlined_text(at + Vector2(0.0, half + 20.0), "%.1f" % (distance / 1000.0), Palette.TARGET)
+
+
+## Бомбовый прицел (режим ЗЕМЛЯ): кружок там, куда упадёт бомба, если сбросить её сейчас,
+## и линия падения к нему от метки вектора скорости. Если точка падения ниже края стекла,
+## кружок прижат к краю, а стрелка показывает, что точка ещё ниже — нужно опустить нос.
+## Зелёный — в кружке наземная мишень (в пределах половины радиуса поражения).
+func _draw_bomb_sight() -> void:
+	var weapons := aircraft.weapon_system
+	if not aircraft.alive or weapons.mode() != WeaponSystem.Mode.GROUND:
+		return
+	var velocity := aircraft.linear_velocity
+	if velocity.length() < 5.0:
+		return
+	var fpm_world := aircraft.global_position + velocity.normalized() * 2000.0
+	var fpm := _screen(fpm_world) if not camera.is_position_behind(fpm_world) else Vector2(size.x * 0.5, size.y * 0.5)
+	var impact := weapons.predict_bomb_impact()
+	var margin := 40.0
+	var area := Rect2(Vector2(margin, margin), size - Vector2(margin, margin) * 2.0)
+	if impact.is_empty():
+		_outlined_text(fpm + Vector2(0.0, 60.0), "НЕТ РЕШЕНИЯ", Palette.CAUTION)
+		return
+	var point: Vector3 = impact["point"]
+	var on_target := _ground_target_near(point, weapons.selected_bomb().blast_radius * 0.5)
+	var sight_color := Palette.OK if on_target else Palette.CAUTION
+	var pipper := _screen(point) if not camera.is_position_behind(point) else Vector2(fpm.x, size.y)
+	var clipped := not area.has_point(pipper)
+	if clipped:
+		pipper = _clip_to_area(fpm, pipper, area)
+	# Линия падения: от метки вектора скорости к кружку.
+	var direction := pipper - fpm
+	if direction.length() > SIGHT_RADIUS * 2.0:
+		var from := fpm + direction.normalized() * 22.0
+		var to := pipper - direction.normalized() * SIGHT_RADIUS
+		draw_line(from, to, Palette.OUTLINE, 5.0, true)
+		draw_line(from, to, sight_color, 2.0, true)
+	draw_arc(pipper, SIGHT_RADIUS, 0.0, TAU, 40, Palette.OUTLINE, MARKER_OUTLINE_WIDTH - 1.0, true)
+	draw_arc(pipper, SIGHT_RADIUS, 0.0, TAU, 40, sight_color, MARKER_LINE_WIDTH, true)
+	draw_circle(pipper, 4.0, Palette.OUTLINE)
+	draw_circle(pipper, 2.5, sight_color)
+	if clipped:
+		# Стрелка: точка падения дальше края, в сторону от метки скорости.
+		var tip := pipper + direction.normalized() * (SIGHT_RADIUS + 16.0)
+		var side := direction.normalized().orthogonal() * 9.0
+		var base := pipper + direction.normalized() * (SIGHT_RADIUS + 4.0)
+		draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), sight_color)
+	var seconds: float = impact["time"]
+	var label := "БОМБА  %.1f с" % seconds
+	if on_target:
+		label = "НА ЦЕЛИ  %.1f с" % seconds
+	_outlined_text(pipper + Vector2(SIGHT_RADIUS + 70.0, 6.0), label, sight_color)
+
+
+## Ближайшая к точке наземная мишень в пределах radius есть?
+func _ground_target_near(point: Vector3, radius: float) -> bool:
+	for node in get_tree().get_nodes_in_group(GroundTarget.GROUP):
+		var target := node as GroundTarget
+		if target != null and not target.is_queued_for_deletion() and target.global_position.distance_to(point) <= radius:
+			return true
+	return false
+
+
+## Точка на отрезке от inside (внутри области) к outside — на границе области.
+static func _clip_to_area(inside: Vector2, outside: Vector2, area: Rect2) -> Vector2:
+	var inner := area.grow(-1.0)
+	var start := inside.clamp(inner.position, inner.end)
+	var direction := outside - start
+	var t := 1.0
+	if direction.x > 0.0:
+		t = minf(t, (inner.end.x - start.x) / direction.x)
+	elif direction.x < 0.0:
+		t = minf(t, (inner.position.x - start.x) / direction.x)
+	if direction.y > 0.0:
+		t = minf(t, (inner.end.y - start.y) / direction.y)
+	elif direction.y < 0.0:
+		t = minf(t, (inner.position.y - start.y) / direction.y)
+	return start + direction * clampf(t, 0.0, 1.0)
 
 
 ## Тонкая окружность вокруг носа: в ней выбор цели берёт ближайший маркер.
@@ -322,13 +436,30 @@ func _draw_select_cone(color: Color) -> void:
 	draw_arc(center, radius, 0.0, TAU, 64, Color(color, 0.18), 1.5, true)
 
 
-func _corner_box(at: Vector2, half: float, color: Color) -> void:
+## Рамка из четырёх уголков. outlined — тёмная обводка под линиями, для меток целей на небе.
+func _corner_box(at: Vector2, half: float, color: Color, outlined: bool = false) -> void:
 	var arm := half * 0.45
-	for sx: float in [-1.0, 1.0]:
-		for sy: float in [-1.0, 1.0]:
-			var corner := at + Vector2(sx * half, sy * half)
-			_line(corner, corner + Vector2(-sx * arm, 0.0), color, 2.0)
-			_line(corner, corner + Vector2(0.0, -sy * arm), color, 2.0)
+	for pass_index in (2 if outlined else 1):
+		var shadow := outlined and pass_index == 0
+		for sx: float in [-1.0, 1.0]:
+			for sy: float in [-1.0, 1.0]:
+				var corner := at + Vector2(sx * half, sy * half)
+				var horizontal := corner + Vector2(-sx * arm, 0.0)
+				var vertical := corner + Vector2(0.0, -sy * arm)
+				if shadow:
+					draw_line(corner, horizontal, Palette.OUTLINE, MARKER_OUTLINE_WIDTH, true)
+					draw_line(corner, vertical, Palette.OUTLINE, MARKER_OUTLINE_WIDTH, true)
+				else:
+					_line(corner, horizontal, color, MARKER_LINE_WIDTH if outlined else 2.0)
+					_line(corner, vertical, color, MARKER_LINE_WIDTH if outlined else 2.0)
+
+
+## Мелкая подпись у метки цели: цветной текст поверх тёмной обводки.
+func _outlined_text(at: Vector2, value: String, color: Color) -> void:
+	var width := 300.0
+	var origin := at - Vector2(width * 0.5, 0.0)
+	draw_string_outline(_font, origin, value, HORIZONTAL_ALIGNMENT_CENTER, width, SMALL_FONT_SIZE, 5, Palette.OUTLINE)
+	draw_string(_font, origin, value, HORIZONTAL_ALIGNMENT_CENTER, width, SMALL_FONT_SIZE, color)
 
 
 ## Следующая контрольная точка: ромб на экране или стрелка у края, если точка вне кадра.
@@ -375,12 +506,15 @@ func _draw_weapons_block(color: Color) -> void:
 	if weapons.gun_definition != null:
 		lines.append("ПУШКА  %d" % weapons.gun_ammo)
 		colors.append(Palette.stock_color(float(weapons.gun_ammo) / weapons.gun_definition.ammo, color))
-	var selected := weapons.selected_projectile()
-	for projectile in weapons.available_projectiles():
-		lines.append("%s%s  %d" % [">" if projectile == selected else " ", projectile.display_name, weapons.count_of(projectile)])
+	var selected := weapons.selected_weapon()
+	for weapon in weapons.available_types():
+		lines.append("%s%s  %d" % [">" if weapon == selected else " ", weapon.display_name, weapons.count_of(weapon)])
 		colors.append(color)
 	if weapons.available_projectiles().is_empty() and weapons.carries_projectiles():
 		lines.append("СНАРЯДЫ  0")
+		colors.append(Palette.DANGER)
+	if weapons.bomb_count() == 0 and weapons.carries_bombs():
+		lines.append("БОМБЫ  0")
 		colors.append(Palette.DANGER)
 	if aircraft.definition.flash_count > 0:
 		lines.append("ВСПЫШКИ  %d" % aircraft.shield_flash.charges)

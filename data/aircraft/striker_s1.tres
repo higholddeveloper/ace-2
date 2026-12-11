@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="AircraftDefinition" load_steps=13 format=3]
+[gd_resource type="Resource" script_class="AircraftDefinition" load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://data/definitions/aircraft_definition.gd" id="1_def"]
 [ext_resource type="Script" path="res://data/definitions/flight_model_params.gd" id="2_flight"]
@@ -9,6 +9,7 @@
 [ext_resource type="Resource" path="res://data/weapons/cannon_20.tres" id="6_gun"]
 [ext_resource type="Resource" path="res://data/weapons/chase_dart.tres" id="7_chase_dart"]
 [ext_resource type="Resource" path="res://data/radars/fighter_radar.tres" id="9_radar"]
+[ext_resource type="Resource" path="res://data/weapons/heavy_drop.tres" id="10_heavy_drop"]
 
 [sub_resource type="Resource" id="Resource_flight"]
 script = ExtResource("2_flight")
@@ -31,15 +32,29 @@ max_mass = 120.0
 script = ExtResource("3_hardpoint")
 id = &"inner_left"
 position = Vector3(-3.0, -0.35, 1.0)
-allowed_tags = PackedStringArray("air")
+allowed_tags = PackedStringArray("air", "ground")
 max_mass = 250.0
 
 [sub_resource type="Resource" id="Resource_inner_right"]
 script = ExtResource("3_hardpoint")
 id = &"inner_right"
 position = Vector3(3.0, -0.35, 1.0)
-allowed_tags = PackedStringArray("air")
+allowed_tags = PackedStringArray("air", "ground")
 max_mass = 250.0
+
+[sub_resource type="Resource" id="Resource_belly_left"]
+script = ExtResource("3_hardpoint")
+id = &"belly_left"
+position = Vector3(-0.9, -0.9, 0.4)
+allowed_tags = PackedStringArray("ground")
+max_mass = 300.0
+
+[sub_resource type="Resource" id="Resource_belly_right"]
+script = ExtResource("3_hardpoint")
+id = &"belly_right"
+position = Vector3(0.9, -0.9, 0.4)
+allowed_tags = PackedStringArray("ground")
+max_mass = 300.0
 
 [resource]
 script = ExtResource("1_def")
@@ -54,6 +69,6 @@ hit_points = 100.0
 radar_size = 5.0
 radar = ExtResource("9_radar")
 gun = ExtResource("6_gun")
-hardpoints = Array[ExtResource("3_hardpoint")]([SubResource("Resource_tip_left"), SubResource("Resource_tip_right"), SubResource("Resource_inner_left"), SubResource("Resource_inner_right")])
-default_weapons = Array[ExtResource("8_weapon_script")]([ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), ExtResource("7_chase_dart")])
+hardpoints = Array[ExtResource("3_hardpoint")]([SubResource("Resource_tip_left"), SubResource("Resource_tip_right"), SubResource("Resource_inner_left"), SubResource("Resource_inner_right"), SubResource("Resource_belly_left"), SubResource("Resource_belly_right")])
+default_weapons = Array[ExtResource("8_weapon_script")]([ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), ExtResource("10_heavy_drop"), ExtResource("10_heavy_drop")])
 flash_count = 30

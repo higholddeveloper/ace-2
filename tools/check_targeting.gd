@@ -80,8 +80,19 @@ func _check_in_flight() -> void:
 	await _frames(2)
 	_check(weapons.designated == null, "сброс снимает выбор")
 
-	near.body.queue_free()
-	far.body.queue_free()
+	# Выбранная цель выбывает из игры, и в тот же кадр нажат Tab: выбор переходит к следующей
+	# цели без обращения к освобождённому объекту (раньше это давало ошибку движка).
+	_aircraft.control_input.pulse(ControlInput.TARGET_NEXT)
+	await _frames(2)
+	_check(weapons.designated == near, "снова выбрана ближняя цель")
+	near.body.free()
+	_aircraft.control_input.pulse(ControlInput.TARGET_NEXT)
+	await _frames(2)
+	_check(weapons.designated == far, "выбранная цель выбыла, Tab сразу берёт следующую")
+	far.body.free()
+	await _frames(2)
+	_check(weapons.designated == null and not weapons.locked, "выбранная цель выбыла без нажатий: выбор и захват сняты")
+
 	await _seconds(radar.definition.contact_memory + radar.definition.scan_period)
 	_aircraft.control_input.pulse(ControlInput.TARGET_NEXT)
 	await _frames(2)

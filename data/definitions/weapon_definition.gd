@@ -30,6 +30,11 @@ func is_tracking() -> bool:
 	return category == Category.TRACKING_GLOW or category == Category.TRACKING_SIGNAL
 
 
+## Бомба свободного падения: сбрасывается без захвата цели и падает по дуге.
+func is_bomb() -> bool:
+	return category == Category.BOMB
+
+
 func validate() -> PackedStringArray:
 	var problems := super.validate()
 	if damage <= 0.0:
@@ -49,4 +54,7 @@ func validate() -> PackedStringArray:
 				problems.append("снаряд: проверьте blast_radius, min_range и max_range")
 			if mass <= 0.0:
 				problems.append("снаряд: не задана масса")
+		Category.BOMB:
+			if mass <= 0.0 or blast_radius <= 0.0:
+				problems.append("бомба: mass и blast_radius должны быть больше нуля")
 	return problems

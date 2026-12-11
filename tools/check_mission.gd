@@ -19,6 +19,7 @@ func _run() -> void:
 	await _check_runner_success()
 	await _check_runner_time_out()
 	await _check_runner_eliminated()
+	_check_map_scale()
 	await _check_mission_scene()
 	print("\nПровалено проверок: %d" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -95,6 +96,15 @@ func _check_runner_eliminated() -> void:
 
 
 ## Сцена задания целиком: мишени из данных, счёт попаданий, итог в GameSession.
+## Масштаб карты: шаг сетки подбирается так, чтобы половина карты занимала не больше трёх шагов.
+func _check_map_scale() -> void:
+	print("\n== Масштаб полётной карты")
+	_check(PanelMap.step_for(4000.0) == 2000.0, "половина 4 км: сетка 2 км")
+	_check(PanelMap.step_for(14000.0) == 5000.0, "половина 14 км: сетка 5 км")
+	_check(PanelMap.step_for(25000.0) == 10000.0, "половина 25 км: сетка 10 км")
+	_check(PanelMap.step_for(900000.0) == 50000.0, "огромная область: самый крупный шаг")
+
+
 func _check_mission_scene() -> void:
 	print("\n== Сцена задания range_targets")
 	var scene := MISSION_FLIGHT.instantiate()
@@ -112,10 +122,21 @@ func _check_mission_scene() -> void:
 	if runner == null or drones.size() != 4:
 		scene.queue_free()
 		return
-	for drone in drones:
+	var stage := scene as FlightStage
+	var zones := stage.map_zones()
+	_check(zones.size() == 4 and zones.all(func(zone: MapZone) -> bool: return zone.is_active()),
+			"карта: 4 активные зоны мишеней (%d)" % zones.size())
+	var orbit := (ContentRegistry.get_definition(&"missions", &"range_targets") as MissionDefinition).drone_orbits[0]
+	_check(zones.size() > 0 and zones[0].center == Vector2(orbit.center.x, orbit.center.z) and zones[0].radius == orbit.radius,
+			"карта: зона совпадает с орбитой мишени из задания")
+	DamageModel.of(drones[0]).take_damage(1000.0)
+	await _frames(2)
+	_check(not zones[0].is_active() and zones[1].is_active(), "карта: после попадания зона отработана, остальные активны")
+	for drone in drones.slice(1):
 		DamageModel.of(drone).take_damage(1000.0)
 		await _frames(2)
 	_check(runner.hits == 4 and runner.state == MissionRunner.State.SUCCESS, "4 сбитые мишени: задание выполнено")
+	_check(zones.all(func(zone: MapZone) -> bool: return not zone.is_active()), "карта: все зоны отработаны")
 	_check(not GameSession.results.is_empty() and GameSession.results["success"] == true, "итоги переданы в GameSession.results")
 	var aircraft: Aircraft = null
 	for child in scene.get_children():
