@@ -1,0 +1,27 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://entities/aircraft/models/placeholder_jet.gd" id="1_model"]
+
+[node name="AnvilJet" type="Node3D"]
+script = ExtResource("1_model")
+fuselage_length = 14.5
+fuselage_radius = 0.9
+nose_length = 2.5
+canopy_z = -4.0
+wing_span = 14.4
+wing_root_chord = 3.4
+wing_tip_chord = 1.6
+wing_sweep_deg = 16.0
+wing_z = 0.6
+lerx_length = 0.0
+tail_span = 5.2
+tail_z = 6.2
+twin_fins = false
+fin_height = 2.6
+fin_z = 5.8
+engines = 2
+engine_offset_x = 1.5
+engine_radius = 0.6
+engine_length = 5.0
+engine_z = 1.4
+hull_color = Color(0.42, 0.46, 0.35, 1)

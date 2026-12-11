@@ -3,6 +3,8 @@ extends Node3D
 ## Снаряды пушки. Это не физические тела: каждый шаг физики снаряд проверяется лучом от
 ## прежнего положения к новому, на него действует тяжесть. Трассеры (каждый N-й снаряд)
 ## рисуются одним MultiMesh. Попадание передаёт урон DamageModel того, во что попали.
+## Неконтактное попадание: снаряд, прошедший ближе definition.hit_radius от центра цели из
+## TargetRegistry, тоже бьёт по ней (аркадная поблажка — в ракурсе цель узкая).
 
 const MAX_TRACERS := 256
 const TRACER_LENGTH := 14.0  ## м
@@ -16,6 +18,7 @@ var _ages: Array[float] = []
 var _is_tracer: Array[bool] = []
 var _fired: int = 0
 var _tracers: MultiMesh
+var _registry: TargetRegistry
 
 
 func setup(weapon: WeaponDefinition, shooter: CollisionObject3D) -> void:
@@ -61,6 +64,7 @@ func active_rounds() -> int:
 
 func _physics_process(delta: float) -> void:
 	var space := get_world_3d().direct_space_state
+	var near_targets := _proximity_targets()
 	var tracer_count := 0
 	var index := _positions.size() - 1
 	while index >= 0:
@@ -73,8 +77,12 @@ func _physics_process(delta: float) -> void:
 		if _shooter != null:
 			query.exclude = [_shooter.get_rid()]
 		var hit := space.intersect_ray(query)
+		var near: Node3D = null if near_targets.is_empty() else _passed_near(previous, next, near_targets)
 		if not hit.is_empty():
 			_on_hit(hit)
+			_remove(index)
+		elif near != null:
+			_on_near_hit(near, previous, next)
 			_remove(index)
 		elif _ages[index] > definition.projectile_lifetime:
 			_remove(index)
@@ -94,6 +102,42 @@ func _on_hit(hit: Dictionary) -> void:
 	if damage_model != null:
 		damage_model.take_damage(definition.damage, _shooter)
 	Effects.spark(self, hit["position"])
+
+
+## Тела целей, по которым считается неконтактное попадание: всё из TargetRegistry, кроме
+## вспышек и самого стрелка, и только если в полёте есть снаряды.
+func _proximity_targets() -> Array[Node3D]:
+	var result: Array[Node3D] = []
+	if definition.hit_radius <= 0.0 or _positions.is_empty():
+		return result
+	if _registry == null:
+		_registry = TargetRegistry.find(self)
+	if _registry == null:
+		return result
+	for target in _registry.all():
+		if target.is_flash or not is_instance_valid(target.body) or target.body == _shooter:
+			continue
+		if DamageModel.of(target.body) != null:
+			result.append(target.body)
+	return result
+
+
+## Первое тело, чей центр ближе hit_radius к отрезку полёта снаряда за шаг, или null.
+func _passed_near(from: Vector3, to: Vector3, bodies: Array[Node3D]) -> Node3D:
+	var limit := definition.hit_radius * definition.hit_radius
+	for body in bodies:
+		var center := body.global_position
+		var closest := Geometry3D.get_closest_point_to_segment(center, from, to)
+		if closest.distance_squared_to(center) <= limit:
+			return body
+	return null
+
+
+func _on_near_hit(body: Node3D, from: Vector3, to: Vector3) -> void:
+	var damage_model := DamageModel.of(body)
+	if damage_model != null:
+		damage_model.take_damage(definition.damage, _shooter)
+	Effects.spark(self, Geometry3D.get_closest_point_to_segment(body.global_position, from, to))
 
 
 func _tracer_transform(position: Vector3, velocity: Vector3) -> Transform3D:

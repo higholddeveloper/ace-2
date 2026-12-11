@@ -26,6 +26,9 @@ extends Resource
 @export var fuel_flow_military: float = 1.6
 @export var fuel_flow_afterburner: float = 9.0
 @export var spool_time: float = 2.0  ## секунд от малого газа до максимума
+## Есть ли форсаж. Без форсажа весь ход РУД — от малого газа до максимума, тяга форсажа
+## и его расход не используются.
+@export var has_afterburner: bool = true
 ## Положение РУД, с которого начинается форсаж (0…1).
 @export_range(0.5, 0.95) var afterburner_threshold: float = 0.8
 
@@ -46,6 +49,16 @@ extends Resource
 @export var control_min_speed: float = 40.0
 
 
+## Положение РУД, с которого начинается форсаж; без форсажа — 1 (весь ход до максимума).
+func burner_threshold() -> float:
+	return afterburner_threshold if has_afterburner else 1.0
+
+
+## Наибольшая тяга у земли, Н: форсаж или максимал.
+func max_thrust() -> float:
+	return thrust_afterburner if has_afterburner else thrust_military
+
+
 func validate() -> PackedStringArray:
 	var problems := PackedStringArray()
 	if mass_empty <= 0.0:
@@ -56,7 +69,7 @@ func validate() -> PackedStringArray:
 		problems.append("flight: wing_area должна быть больше нуля")
 	if lift_slope <= 0.0:
 		problems.append("flight: lift_slope должна быть больше нуля")
-	if thrust_military <= 0.0 or thrust_afterburner < thrust_military:
+	if thrust_military <= 0.0 or (has_afterburner and thrust_afterburner < thrust_military):
 		problems.append("flight: тяга форсажа должна быть не меньше бесфорсажной")
 	if alpha_limit_deg >= stall_alpha_deg:
 		problems.append("flight: alpha_limit_deg должен быть меньше stall_alpha_deg")

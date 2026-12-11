@@ -11,6 +11,8 @@
 [ext_resource type="Resource" path="res://data/radars/fighter_radar.tres" id="9_radar"]
 [ext_resource type="Resource" path="res://data/weapons/heavy_drop.tres" id="10_heavy_drop"]
 
+[ext_resource type="Script" path="res://data/definitions/aircraft_silhouette.gd" id="20_silhouette"]
+
 [sub_resource type="Resource" id="Resource_flight"]
 script = ExtResource("2_flight")
 
@@ -56,16 +58,21 @@ position = Vector3(0.9, -0.9, 0.4)
 allowed_tags = PackedStringArray("ground")
 max_mass = 300.0
 
+[sub_resource type="Resource" id="Resource_silhouette"]
+script = ExtResource("20_silhouette")
+
 [resource]
 script = ExtResource("1_def")
 id = &"striker_s1"
 display_name = "Striker S1"
 description = "Лёгкий многоцелевой истребитель. Манёвренный, перегрузка до 9 g."
 role = &"fighter"
+hangar_order = 10
 model_scene = ExtResource("4_model")
 cockpit_scene = ExtResource("5_cockpit")
 flight = SubResource("Resource_flight")
 hit_points = 100.0
+silhouette = SubResource("Resource_silhouette")
 radar_size = 5.0
 radar = ExtResource("9_radar")
 gun = ExtResource("6_gun")

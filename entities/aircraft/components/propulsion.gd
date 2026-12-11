@@ -27,7 +27,7 @@ func fuel_fraction() -> float:
 ## Возвращает тягу, Н. density_ratio — плотность воздуха относительно уровня моря.
 func update(delta: float, throttle: float, density_ratio: float, mach: float) -> float:
 	power = move_toward(power, clampf(throttle, 0.0, 1.0), delta / params.spool_time)
-	afterburner_active = power > params.afterburner_threshold and fuel > 0.0
+	afterburner_active = params.has_afterburner and power > params.afterburner_threshold and fuel > 0.0
 
 	var burn := _blend(power, params.fuel_flow_idle, params.fuel_flow_military, params.fuel_flow_afterburner)
 	fuel = maxf(fuel - burn * delta, 0.0)
@@ -42,9 +42,12 @@ func update(delta: float, throttle: float, density_ratio: float, mach: float) ->
 	return thrust
 
 
-## Интерполяция по трём опорным значениям: малый газ → максимум → форсаж.
+## Интерполяция по трём опорным значениям: малый газ → максимум → форсаж
+## (без форсажа — только малый газ → максимум).
 func _blend(level: float, idle: float, military: float, afterburner: float) -> float:
-	var threshold := params.afterburner_threshold
+	var threshold := params.burner_threshold()
+	if level >= 1.0 and threshold >= 1.0:
+		return military
 	if level <= threshold:
 		return lerpf(idle, military, level / threshold)
 	return lerpf(military, afterburner, (level - threshold) / (1.0 - threshold))

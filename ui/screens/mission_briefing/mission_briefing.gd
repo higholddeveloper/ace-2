@@ -1,6 +1,7 @@
 extends Control
 ## Выбор задания и брифинг: слева список заданий из ContentRegistry (по полю order),
-## справа описание выбранного и кнопка «ВЫЛЕТ». Esc — назад в меню.
+## справа описание выбранного и кнопка «ВЫЛЕТ». Самолёт — выбранный в ангаре (иначе самолёт
+## задания); «СМЕНИТЬ САМОЛЁТ» открывает ангар. Esc — назад в меню.
 
 var _missions: Array[MissionDefinition] = []
 var _selected: MissionDefinition
@@ -45,7 +46,7 @@ func _collect_missions() -> void:
 func _select(mission: MissionDefinition) -> void:
 	_selected = mission
 	_title.text = mission.display_name.to_upper()
-	var aircraft := ContentRegistry.get_definition(&"aircraft", mission.aircraft_id)
+	var aircraft := ContentRegistry.get_definition(&"aircraft", MissionFlight.chosen_aircraft(mission, &""))
 	var limit := int(mission.time_limit)
 	_facts.text = "САМОЛЁТ  %s      ВРЕМЯ  %02d:%02d      МИШЕНИ  %d" % [
 			aircraft.display_name if aircraft != null else String(mission.aircraft_id),
@@ -59,8 +60,9 @@ func _launch_selected() -> void:
 	if _selected == null:
 		return
 	GameSession.mission_id = _selected.id
-	GameSession.aircraft_id = _selected.aircraft_id
-	SceneRouter.go_to(&"mission_flight", {"mission_id": _selected.id})
+	var aircraft_id := MissionFlight.chosen_aircraft(_selected, &"")
+	GameSession.aircraft_id = aircraft_id
+	SceneRouter.go_to(&"mission_flight", {"mission_id": _selected.id, "aircraft_id": aircraft_id})
 
 
 func _build() -> void:
@@ -138,6 +140,13 @@ func _build() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(spacer)
+	var change := Button.new()
+	change.text = "СМЕНИТЬ САМОЛЁТ"
+	change.pressed.connect(func() -> void:
+		if _selected != null:
+			GameSession.mission_id = _selected.id
+		SceneRouter.go_to(&"hangar", {"from_briefing": true}))
+	buttons.add_child(change)
 	_launch = Button.new()
 	_launch.text = "ВЫЛЕТ"
 	_launch.theme_type_variation = &"MainMenuButton"

@@ -3,7 +3,8 @@ extends FlightStage
 ## возвращается через несколько секунд), учебный маршрут из 4 контрольных точек
 ## и тренировочная угроза (K).
 ## Запуск: из главного меню (отладочная сборка) или F6 в редакторе.
-## Параметры setup(): aircraft_id — какой самолёт взять из ContentRegistry (по умолчанию striker_s1).
+## Параметры setup(): aircraft_id — какой самолёт взять из ContentRegistry (по умолчанию выбранный
+## в ангаре, иначе striker_s1).
 ## Начальные условия можно задать из командной строки: godot ... -- altitude=300 speed=90 (метры, м/с).
 
 const DRONE_RESPAWN_DELAY := 5.0
@@ -37,7 +38,8 @@ var _route: CheckpointRoute
 
 
 func setup(params: Dictionary) -> void:
-	aircraft_id = params.get("aircraft_id", DEFAULT_AIRCRAFT_ID)
+	var fallback := GameSession.aircraft_id if ContentRegistry.get_definition(&"aircraft", GameSession.aircraft_id) != null else DEFAULT_AIRCRAFT_ID
+	aircraft_id = params.get("aircraft_id", fallback)
 
 
 func _ready() -> void:

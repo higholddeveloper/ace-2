@@ -10,7 +10,7 @@ func _draw_content() -> void:
 	var inner := inner_rect()
 	var throttle := aircraft.control_input.throttle
 	var propulsion := aircraft.propulsion
-	var threshold := propulsion.params.afterburner_threshold
+	var threshold := propulsion.params.burner_threshold()
 
 	var slot := Rect2(Vector2(inner.position.x + inner.size.x * 0.40 - 15.0, inner.position.y + 26.0),
 			Vector2(30.0, inner.size.y - 52.0))

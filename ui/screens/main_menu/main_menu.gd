@@ -14,7 +14,7 @@ func _ready() -> void:
 	_single_mission.pressed.connect(func() -> void: SceneRouter.go_to(&"mission_briefing"))
 	_connect_stub(_campaign, "Кампания", 8, "Цепочка миссий с прогрессом и наградами.")
 	_connect_stub(_duel, "Дуэль 1×1", 8, "Поединок с ИИ или вторым игроком.")
-	_connect_stub(_hangar, "Ангар", 7, "Выбор самолёта и его характеристики.")
+	_hangar.pressed.connect(func() -> void: SceneRouter.go_to(&"hangar"))
 	_connect_stub(_settings, "Настройки", 7, "Графика, звук и управление.")
 	_quit.pressed.connect(get_tree().quit)
 	if OS.is_debug_build():

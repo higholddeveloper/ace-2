@@ -23,5 +23,12 @@
 | Режим оснащения ВОЗДУХ / ЗЕМЛЯ | `WeaponSystem.Mode.AIR`, `Mode.GROUND`, `mode()` | `weapon_system.gd` |
 | Загрузка задания | `MissionDefinition.loadout`, `WeaponSystem.set_loadout()` | `mission_definition.gd`, `weapon_system.gd` |
 | Наземная мишень | `GroundTarget`, группа `ground_target`, `MapZone.Kind.POINT` | `entities/targets/ground_target.gd` |
+| Самолёты парка | `striker_s1` (истребитель), `wasp_w1` (лёгкий истребитель), `lancer_l2` (перехватчик), `anvil_a4` (штурмовик); класс — `role`: `fighter`, `interceptor`, `attack` | `data/aircraft/` |
+| Радары самолётов | `fighter_radar`, `interceptor_radar`, `light_radar`, `attack_radar` | `data/radars/` |
+| Силуэт самолёта вид сверху | `AircraftSilhouette`, `AircraftDefinition.silhouette`, `AircraftSilhouetteView` | `data/definitions/`, `ui/widgets/` |
+| Форсаж есть / нет | `FlightModelParams.has_afterburner`, `burner_threshold()`, `max_thrust()` | `flight_model_params.gd` |
+| Ангар и выбор самолёта | экран `hangar`, `GameSession.aircraft_id`, `MissionFlight.chosen_aircraft()` | `ui/screens/hangar/`, `scenes/mission/` |
+| Раскладка загрузки по точкам | `WeaponSystem.fit_loadout()`, `default_stores()` | `weapon_system.gd` |
+| Помощь пушки и неконтактное попадание | `WeaponDefinition.aim_assist_deg`, `aim_assist_range`, `hit_radius`; `WeaponSystem.gun_assist_target()`, `gun_assist_direction()`, `lead_point_for()`; круг «ОГОНЬ» на прицеле | `weapon_system.gd`, `gun_ballistics.gd`, `hud.gd` |
 
 Правило для нового кода: слово `projectile` означает снаряд, который сам доворачивает к цели. Для пуль пушки используй `bullet`.

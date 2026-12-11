@@ -10,6 +10,7 @@ enum Kind { TARGET_RANGE, GROUND_RANGE }
 @export var kind: Kind = Kind.TARGET_RANGE
 ## Место в списке заданий (меньше — выше).
 @export var order: int = 0
+## Самолёт по умолчанию; игрок может выбрать другой в ангаре (GameSession.aircraft_id).
 @export var aircraft_id: StringName = &"striker_s1"
 ## Текст брифинга: что делать и на что обратить внимание.
 @export_multiline var briefing: String
@@ -23,7 +24,8 @@ enum Kind { TARGET_RANGE, GROUND_RANGE }
 @export var ground_targets: PackedVector2Array = PackedVector2Array()
 
 @export_group("Оснащение")
-## Загрузка по точкам подвески самолёта (null — пусто); пусто — штатная загрузка.
+## Список оснащения: раскладывается по подходящим точкам подвески выбранного самолёта
+## (каждый элемент — на первую свободную точку, что его принимает); пусто — штатная загрузка.
 @export var loadout: Array[WeaponDefinition] = []
 
 @export_group("Старт")

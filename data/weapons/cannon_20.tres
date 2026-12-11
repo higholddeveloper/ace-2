@@ -6,7 +6,7 @@
 script = ExtResource("1_def")
 id = &"cannon_20"
 display_name = "Пушка 20 мм"
-description = "Шестиствольная пушка. 100 выстрелов в секунду, трассер каждый пятый."
+description = "Шестиствольная пушка. 100 выстрелов в секунду, трассер каждый пятый. Доворачивает очередь на упреждение, если цель в круге прицела."
 category = 0
 tags = PackedStringArray("gun")
 damage = 12.0
@@ -16,3 +16,6 @@ ammo = 511
 spread_deg = 0.12
 tracer_every = 5
 projectile_lifetime = 2.5
+hit_radius = 8.0
+aim_assist_deg = 5.0
+aim_assist_range = 1500.0

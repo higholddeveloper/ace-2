@@ -47,26 +47,48 @@ func setup(owner_aircraft: Aircraft) -> void:
 
 func reset() -> void:
 	gun_ammo = gun_definition.ammo if gun_definition != null else 0
-	var hardpoints := aircraft.definition.hardpoints
-	var loadout := loadout_list()
-	stores.clear()
-	for index in hardpoints.size():
-		var weapon: WeaponDefinition = null
-		if index < loadout.size() and hardpoints[index].accepts(loadout[index]):
-			weapon = loadout[index]
-		stores.append(weapon)
+	stores = loadout_list()
 	selected_index = 0
 	_clear_designation()
 	_refresh_visuals()
 
 
-## Загрузка по точкам подвески: задания (set_loadout) или штатная.
+## Загрузка по точкам подвески (элемент i — точка i, null — пусто): задания (set_loadout)
+## или штатная.
 func loadout_list() -> Array[WeaponDefinition]:
-	return _loadout if not _loadout.is_empty() else aircraft.definition.default_weapons
+	if not _loadout.is_empty():
+		return fit_loadout(aircraft.definition.hardpoints, _loadout)
+	return default_stores(aircraft.definition)
 
 
-## Своя загрузка для задания (по точкам подвески, null — пусто); пустой список — штатная.
-## Подвеска сразу перезаряжается.
+## Штатная подвеска самолёта по точкам (элемент i — точка i, null — пусто).
+static func default_stores(definition: AircraftDefinition) -> Array[WeaponDefinition]:
+	var result: Array[WeaponDefinition] = []
+	for index in definition.hardpoints.size():
+		var weapon: WeaponDefinition = null
+		if index < definition.default_weapons.size() and definition.hardpoints[index].accepts(definition.default_weapons[index]):
+			weapon = definition.default_weapons[index]
+		result.append(weapon)
+	return result
+
+
+## Раскладывает список оснащения по точкам подвески: каждый элемент — на первую свободную
+## точку, которая его принимает. Что не поместилось, не подвешивается.
+static func fit_loadout(hardpoints: Array[HardpointDefinition], weapons: Array[WeaponDefinition]) -> Array[WeaponDefinition]:
+	var result: Array[WeaponDefinition] = []
+	result.resize(hardpoints.size())
+	for weapon in weapons:
+		if weapon == null:
+			continue
+		for index in hardpoints.size():
+			if result[index] == null and hardpoints[index].accepts(weapon):
+				result[index] = weapon
+				break
+	return result
+
+
+## Своя загрузка для задания: список оснащения, который раскладывается по подходящим
+## точкам подвески самолёта; пустой список — штатная. Подвеска сразу перезаряжается.
 func set_loadout(weapons: Array[WeaponDefinition]) -> void:
 	_loadout = weapons.duplicate()
 	reset()
@@ -175,11 +197,54 @@ func stores_mass() -> float:
 
 ## Точка прицеливания пушки с упреждением по выбранной цели или null, если цели нет.
 func lead_point() -> Variant:
-	if designated == null or gun_definition == null or not is_instance_valid(designated):
+	if designated == null or not is_instance_valid(designated):
+		return null
+	return lead_point_for(designated)
+
+
+## Цель для помощи в прицеливании пушки: выбранная, иначе ближайшая чужая, чьё упреждение
+## в круге помощи (gun_definition.aim_assist_deg) и ближе aim_assist_range. Нет — null.
+func gun_assist_target() -> Trackable:
+	if gun_definition == null or gun_definition.aim_assist_deg <= 0.0:
+		return null
+	var candidates: Array[Trackable] = []
+	if designated != null and is_instance_valid(designated):
+		candidates.append(designated)
+	if _registry != null:
+		for target in _registry.hostiles_of(aircraft.trackable.side, aircraft.global_position):
+			if not candidates.has(target):
+				candidates.append(target)
+	for target in candidates:
+		if gun_assist_direction(target) != Vector3.ZERO:
+			return target
+	return null
+
+
+## Направление очереди на упреждение цели, если оно в круге помощи и в пределах дальности;
+## иначе Vector3.ZERO.
+func gun_assist_direction(target: Trackable) -> Vector3:
+	if target == null or not is_instance_valid(target) or gun_definition == null:
+		return Vector3.ZERO
+	var origin := aircraft.global_transform * GUN_OFFSET
+	if origin.distance_to(target.world_position()) > gun_definition.aim_assist_range:
+		return Vector3.ZERO
+	var lead: Variant = lead_point_for(target)
+	if lead == null:
+		return Vector3.ZERO
+	var desired := ((lead as Vector3) - origin).normalized()
+	var forward := -aircraft.global_transform.basis.z
+	if forward.angle_to(desired) > deg_to_rad(gun_definition.aim_assist_deg):
+		return Vector3.ZERO
+	return desired
+
+
+## Точка прицеливания пушки с упреждением по цели (с учётом тяжести) или null.
+func lead_point_for(target: Trackable) -> Variant:
+	if target == null or gun_definition == null or not is_instance_valid(target):
 		return null
 	var origin := aircraft.global_position
-	var relative_position := designated.world_position() - origin
-	var relative_velocity := designated.velocity - aircraft.linear_velocity
+	var relative_position := target.world_position() - origin
+	var relative_velocity := target.velocity - aircraft.linear_velocity
 	# Снаряд летит со скоростью muzzle относительно самолёта: ищем время встречи t,
 	# при котором |p + v·t| = muzzle·t.
 	var muzzle := gun_definition.muzzle_velocity
@@ -328,10 +393,14 @@ func _update_gun(delta: float, firing: bool) -> void:
 		EventBus.weapon_fired.emit(aircraft, gun_definition.id)
 	_gun_budget += gun_definition.fire_rate * delta
 	var transform := aircraft.global_transform
+	var aim := -transform.basis.z
+	var assist := gun_assist_direction(gun_assist_target()) if _gun_budget >= 1.0 else Vector3.ZERO
+	if assist != Vector3.ZERO:
+		aim = assist
 	while _gun_budget >= 1.0 and gun_ammo > 0:
 		_gun_budget -= 1.0
 		gun_ammo -= 1
-		var direction := -transform.basis.z
+		var direction := aim
 		var spread := deg_to_rad(gun_definition.spread_deg)
 		direction = (direction + transform.basis.x * randf_range(-spread, spread) \
 				+ transform.basis.y * randf_range(-spread, spread)).normalized()

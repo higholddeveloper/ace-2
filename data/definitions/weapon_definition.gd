@@ -24,6 +24,13 @@ enum Category { GUN, TRACKING_GLOW, TRACKING_SIGNAL, BOMB, AIR_GROUND }
 @export var spread_deg: float = 0.12  ## разброс, градусов
 @export var tracer_every: int = 5  ## каждый N-й снаряд — трассирующий
 @export var projectile_lifetime: float = 2.5  ## с
+## Неконтактное попадание: снаряд, прошедший ближе этого расстояния от центра цели, бьёт по ней, м.
+@export var hit_radius: float = 0.0
+## Помощь в прицеливании: если упреждение цели не дальше этого угла от носа, очередь
+## доворачивает на упреждение, градусов. 0 — без помощи.
+@export var aim_assist_deg: float = 0.0
+## Дальность, на которой работает помощь в прицеливании, м.
+@export var aim_assist_range: float = 1500.0
 
 
 func is_tracking() -> bool:

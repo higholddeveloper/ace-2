@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RadarDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/radar_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"light_radar"
+display_name = "Лёгкая РЛС"
+description = "Компактная РЛС лёгкого истребителя: небольшая дальность."
+max_range = 60000.0
+azimuth_deg = 50.0
+range_scales_km = PackedFloat32Array(15, 30, 60)

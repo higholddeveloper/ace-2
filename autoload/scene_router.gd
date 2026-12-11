@@ -10,6 +10,7 @@ const SCREENS: Dictionary[StringName, String] = {
 	&"boot": "res://ui/screens/boot/boot.tscn",
 	&"main_menu": "res://ui/screens/main_menu/main_menu.tscn",
 	&"placeholder": "res://ui/screens/placeholder/placeholder_screen.tscn",
+	&"hangar": "res://ui/screens/hangar/hangar.tscn",
 	&"mission_briefing": "res://ui/screens/mission_briefing/mission_briefing.tscn",
 	&"mission_flight": "res://scenes/mission/mission_flight.tscn",
 	&"mission_results": "res://ui/screens/mission_results/mission_results.tscn",

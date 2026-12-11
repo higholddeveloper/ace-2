@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RadarDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/radar_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"attack_radar"
+display_name = "РЛС штурмовика"
+description = "Короткая РЛС, хорошо видит цели на фоне земли."
+max_range = 30000.0
+azimuth_deg = 45.0
+look_down_factor = 1.0
+range_scales_km = PackedFloat32Array(10, 20, 30)

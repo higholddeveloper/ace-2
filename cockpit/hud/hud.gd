@@ -311,10 +311,8 @@ func _draw_targets(color: Color) -> void:
 				_outlined_text(screen + Vector2(0.0, -half - 10.0), "ЗАХВАТ", box_color)
 			var lead: Variant = weapons.lead_point() if distance < 2500.0 else null
 			if lead != null and not camera.is_position_behind(lead as Vector3):
-				var pipper := _screen(lead as Vector3)
-				draw_arc(pipper, 18.0, 0.0, TAU, 32, Palette.OUTLINE, MARKER_OUTLINE_WIDTH - 2.0, true)
-				draw_arc(pipper, 18.0, 0.0, TAU, 32, Palette.CAUTION, 2.0, true)
-				draw_circle(pipper, 2.0, Palette.CAUTION)
+				var in_assist := weapons.gun_assist_direction(target) != Vector3.ZERO
+				_draw_gun_pipper(_screen(lead as Vector3), Palette.OK if in_assist else Palette.CAUTION)
 		else:
 			# Невыбранная цель: пурпурная рамка с тёмной обводкой, ближе — крупнее.
 			var half := TARGET_MARKER_NEAR if distance < TARGET_MARKER_NEAR_RANGE else TARGET_MARKER_FAR
@@ -322,6 +320,47 @@ func _draw_targets(color: Color) -> void:
 			draw_circle(screen, 4.0, Palette.OUTLINE)
 			draw_circle(screen, 2.5, Palette.TARGET)
 			_outlined_text(screen + Vector2(0.0, half + 20.0), "%.1f" % (distance / 1000.0), Palette.TARGET)
+	_draw_gun_assist(markers)
+
+
+func _draw_gun_pipper(at: Vector2, pipper_color: Color) -> void:
+	draw_arc(at, 18.0, 0.0, TAU, 32, Palette.OUTLINE, MARKER_OUTLINE_WIDTH - 2.0, true)
+	draw_arc(at, 18.0, 0.0, TAU, 32, pipper_color, 2.0, true)
+	draw_circle(at, 2.0, pipper_color)
+
+
+## Круг помощи пушки вокруг носа: видно, пока рядом есть цель. Упреждение внутри круга —
+## очередь сама доворачивает на него: круг и кружок упреждения зелёные, подпись «ОГОНЬ».
+func _draw_gun_assist(markers: Dictionary) -> void:
+	var weapons := aircraft.weapon_system
+	var gun := weapons.gun_definition
+	if gun == null or gun.aim_assist_deg <= 0.0 or weapons.gun_ammo <= 0:
+		return
+	var origin := aircraft.global_position
+	var near := false
+	for target: Trackable in markers:
+		if origin.distance_to(markers[target]) < gun.aim_assist_range * 1.6:
+			near = true
+	if not near:
+		return
+	var basis := aircraft.global_transform.basis
+	var nose := origin - basis.z * 1000.0
+	var edge := origin + (-basis.z).rotated(basis.x, deg_to_rad(gun.aim_assist_deg)) * 1000.0
+	if camera.is_position_behind(nose) or camera.is_position_behind(edge):
+		return
+	var center := _screen(nose)
+	var radius := center.distance_to(_screen(edge))
+	var assist_target := weapons.gun_assist_target()
+	var ring_color := Palette.OK if assist_target != null else Color(Palette.CAUTION, 0.7)
+	draw_arc(center, radius, 0.0, TAU, 64, Palette.OUTLINE, MARKER_OUTLINE_WIDTH - 1.0, true)
+	draw_arc(center, radius, 0.0, TAU, 64, ring_color, 2.0, true)
+	if assist_target == null:
+		return
+	_outlined_text(center + Vector2(0.0, radius + 24.0), "ОГОНЬ", Palette.OK)
+	if assist_target != weapons.designated:
+		var lead: Variant = weapons.lead_point_for(assist_target)
+		if lead != null and not camera.is_position_behind(lead as Vector3):
+			_draw_gun_pipper(_screen(lead as Vector3), Palette.OK)
 
 
 ## Наземные мишени: пурпурный ромб с обводкой и дальностью. Радар их не видит,

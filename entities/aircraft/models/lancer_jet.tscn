@@ -1,0 +1,28 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://entities/aircraft/models/placeholder_jet.gd" id="1_model"]
+
+[node name="LancerJet" type="Node3D"]
+script = ExtResource("1_model")
+fuselage_length = 19.0
+fuselage_radius = 1.0
+nose_length = 4.0
+canopy_z = -5.5
+wing_span = 14.7
+wing_root_chord = 6.0
+wing_tip_chord = 1.6
+wing_sweep_deg = 40.0
+wing_z = 1.5
+lerx_length = 5.0
+tail_span = 9.8
+tail_z = 7.8
+twin_fins = true
+fin_height = 3.4
+fin_offset_x = 2.0
+fin_z = 6.5
+engines = 2
+engine_offset_x = 1.6
+engine_radius = 0.7
+engine_length = 9.0
+engine_z = 3.0
+hull_color = Color(0.42, 0.48, 0.53, 1)

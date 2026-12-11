@@ -1,9 +1,11 @@
+class_name MissionFlight
 extends FlightStage
 ## Полётная сцена задания: всё из FlightStage плюс мишени (дроны и наземные), загрузка
 ## и условия из MissionDefinition.
 ## Самолёт не возвращается после выбывания: это провал задания. По итогам на экране
 ## остаётся надпись, и через RESULTS_DELAY открывается экран результатов.
-## Параметры setup(): mission_id (по умолчанию GameSession.mission_id).
+## Параметры setup(): mission_id (по умолчанию GameSession.mission_id), aircraft_id (по умолчанию
+## выбранный в ангаре, иначе самолёт задания).
 
 const RESULTS_DELAY := 4.0
 
@@ -12,11 +14,13 @@ var auto_advance: bool = true
 
 var mission: MissionDefinition
 var runner: MissionRunner
+var _chosen_aircraft: StringName = &""
 
 
 func setup(params: Dictionary) -> void:
 	var mission_id: StringName = params.get("mission_id", GameSession.mission_id)
 	mission = ContentRegistry.get_definition(&"missions", mission_id) as MissionDefinition
+	_chosen_aircraft = params.get("aircraft_id", &"")
 	auto_advance = params.get("auto_advance", true)
 
 
@@ -27,13 +31,21 @@ func _ready() -> void:
 		push_error("mission_flight: задание «%s» не найдено" % GameSession.mission_id)
 		return
 	GameSession.mission_id = mission.id
-	GameSession.aircraft_id = mission.aircraft_id
+	aircraft_id = chosen_aircraft(mission, _chosen_aircraft)
+	GameSession.aircraft_id = aircraft_id
 	GameSession.results.clear()
-	aircraft_id = mission.aircraft_id
 	spawn_altitude = mission.spawn_altitude
 	spawn_speed = mission.spawn_speed
 	respawn_on_elimination = false
 	super._ready()
+
+
+## Самолёт вылета: из параметров, иначе выбранный в ангаре, иначе самолёт задания.
+static func chosen_aircraft(for_mission: MissionDefinition, requested: StringName) -> StringName:
+	for candidate: StringName in [requested, GameSession.aircraft_id]:
+		if not candidate.is_empty() and ContentRegistry.get_definition(&"aircraft", candidate) != null:
+			return candidate
+	return for_mission.aircraft_id
 
 
 func _build_stage() -> void:

@@ -3,7 +3,10 @@ extends ContentDefinition
 ## Описание самолёта: модель, кабина, параметры полёта, прочность и оснащение.
 ## Радар задаётся отдельным ресурсом (radar); предупреждение о захвате добавится на этапе 4.
 
+## Класс машины: fighter, interceptor, attack (подпись в ангаре — role_name()).
 @export var role: StringName = &"fighter"
+## Место в списке ангара (меньше — выше).
+@export var hangar_order: int = 0
 @export var model_scene: PackedScene
 ## Сцена кабины; общая для нескольких самолётов или своя. Получает самолёт через свойство aircraft.
 @export var cockpit_scene: PackedScene
@@ -11,6 +14,8 @@ extends ContentDefinition
 @export var hit_points: float = 100.0
 ## Условный размер для радара, м²: от него зависит, с какого расстояния самолёт виден на радаре.
 @export var radar_size: float = 5.0
+## Силуэт вид сверху для карточки на панели и для ангара; пусто — силуэт по умолчанию.
+@export var silhouette: AircraftSilhouette
 
 @export_group("Датчики")
 @export var radar: RadarDefinition
@@ -21,6 +26,24 @@ extends ContentDefinition
 ## Оружие по умолчанию: элемент i относится к hardpoints[i]; пустое место — точка свободна.
 @export var default_weapons: Array[WeaponDefinition] = []
 @export var flash_count: int = 30
+
+
+const ROLE_NAMES: Dictionary[StringName, String] = {
+	&"fighter": "истребитель",
+	&"interceptor": "перехватчик",
+	&"attack": "штурмовик",
+}
+
+
+func role_name() -> String:
+	return ROLE_NAMES.get(role, String(role))
+
+
+## Тяговооружённость с полным топливом без подвесок, на максимальном режиме.
+func thrust_to_weight() -> float:
+	if flight == null:
+		return 0.0
+	return flight.max_thrust() / ((flight.mass_empty + flight.fuel_capacity) * 9.81)
 
 
 func validate() -> PackedStringArray:

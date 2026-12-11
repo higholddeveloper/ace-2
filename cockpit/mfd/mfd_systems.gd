@@ -20,7 +20,7 @@ func _draw() -> void:
 			"%d%%" % roundi(aircraft.control_input.throttle * 100.0), Palette.TURQUOISE)
 	_bar(Vector2(32.0, 160.0), 200.0, "РЕЖИМ", propulsion.power, "ФОРСАЖ" if propulsion.afterburner_active else "%d%%" % roundi(propulsion.power * 100.0),
 			Palette.CAUTION if propulsion.afterburner_active else Palette.TURQUOISE)
-	var max_thrust := params.thrust_afterburner
+	var max_thrust := params.max_thrust()
 	_bar(Vector2(32.0, 196.0), 200.0, "ТЯГА", propulsion.thrust / max_thrust, "%d кН" % roundi(propulsion.thrust / 1000.0), Palette.TURQUOISE)
 
 	_text(Vector2(32.0, 250.0), "ТОПЛИВО", HORIZONTAL_ALIGNMENT_LEFT, Palette.TEXT_DIM, 16)

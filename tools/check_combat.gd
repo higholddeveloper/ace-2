@@ -1,5 +1,6 @@
 extends Node
-## Проверка боевых систем без графики: пушка по мишени, снаряд по мишени, снаряд по самолёту
+## Проверка боевых систем без графики: пушка по мишени (в перекрестье, чуть в стороне —
+## помощь в прицеливании, далеко в стороне — без помощи), снаряд по мишени, снаряд по самолёту
 ## без вспышек и с вспышками. Каждая проверка печатает OK или FAIL, код выхода 1 при провале. Запускается как сцена (нужны автозагрузки):
 ##   Godot_v4.7.2-stable_win64_console.exe --headless --path . res://tools/check_combat.tscn
 
@@ -26,6 +27,7 @@ func _run() -> void:
 	await _frames(3)
 
 	await _gun_test()
+	await _gun_assist_test()
 	await _projectile_test()
 	var bare := await _threat_test(false)
 	var covered := await _threat_test(true)
@@ -60,6 +62,36 @@ func _gun_test() -> void:
 	_check(_aircraft.weapon_system.gun_ammo < _aircraft.weapon_system.gun_definition.ammo, "пушка: заряды расходуются")
 	await _frames(30)
 	_cleanup_drone()
+
+
+func _gun_assist_test() -> void:
+	var gun := _aircraft.weapon_system.gun_definition
+	print("\n== Пушка: мишень в 700 м на 3.5° в стороне, цель не выбрана")
+	_start_player()
+	_spawn_drone(Vector3(START.x + 700.0 * tan(deg_to_rad(3.5)), START.y + 15.0, -700.0), 1.0, 0.0, 0.0)
+	await _frames(3)
+	var drone_trackable := _drone.get_node("Trackable") as Trackable
+	_check(_aircraft.weapon_system.gun_assist_target() == drone_trackable, "помощь пушки: мишень в круге помощи найдена без выбора цели")
+	_aircraft.control_input.fire_gun = true
+	var elapsed := await _wait_until(func() -> bool: return _drone_removed, 2.0)
+	_aircraft.control_input.fire_gun = false
+	print("  мишень сбита: %s за %.2f с" % [_drone_removed, elapsed])
+	_check(_drone_removed, "помощь пушки: мишень чуть в стороне от перекрестья сбита")
+	await _frames(30)
+	_cleanup_drone()
+
+	print("\n== Пушка: мишень в 700 м на 12° в стороне — вне круга помощи")
+	_start_player()
+	_spawn_drone(Vector3(START.x + 700.0 * tan(deg_to_rad(12.0)), START.y, -700.0), 1.0, 0.0, 0.0)
+	await _frames(3)
+	_check(_aircraft.weapon_system.gun_assist_target() == null, "помощь пушки: мишень вне круга не подхватывается")
+	_aircraft.control_input.fire_gun = true
+	await _wait_until(func() -> bool: return _drone_removed, 1.0)
+	_aircraft.control_input.fire_gun = false
+	_check(not _drone_removed, "помощь пушки: в мишень далеко в стороне очередь не попадает")
+	await _frames(30)
+	_cleanup_drone()
+	_check(gun.hit_radius > 0.0 and gun.aim_assist_deg > 0.0, "у пушки заданы неконтактное попадание и круг помощи")
 
 
 func _projectile_test() -> void:

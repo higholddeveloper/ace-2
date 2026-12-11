@@ -1,0 +1,108 @@
+[gd_resource type="Resource" script_class="AircraftDefinition" load_steps=15 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/aircraft_definition.gd" id="1_def"]
+[ext_resource type="Script" path="res://data/definitions/flight_model_params.gd" id="2_flight"]
+[ext_resource type="Script" path="res://data/definitions/hardpoint_definition.gd" id="3_hardpoint"]
+[ext_resource type="PackedScene" path="res://entities/aircraft/models/wasp_jet.tscn" id="4_model"]
+[ext_resource type="PackedScene" path="res://cockpit/cockpit.tscn" id="5_cockpit"]
+[ext_resource type="Resource" path="res://data/weapons/cannon_20.tres" id="6_gun"]
+[ext_resource type="Resource" path="res://data/weapons/chase_dart.tres" id="7_chase_dart"]
+[ext_resource type="Script" path="res://data/definitions/weapon_definition.gd" id="8_weapon_script"]
+[ext_resource type="Resource" path="res://data/radars/light_radar.tres" id="9_radar"]
+[ext_resource type="Resource" path="res://data/weapons/heavy_drop.tres" id="10_heavy_drop"]
+[ext_resource type="Script" path="res://data/definitions/aircraft_silhouette.gd" id="11_silhouette"]
+
+[sub_resource type="Resource" id="Resource_flight"]
+script = ExtResource("2_flight")
+mass_empty = 6400.0
+fuel_capacity = 2300.0
+inertia = Vector3(40000, 46000, 7000)
+wing_area = 24.0
+lift_slope = 4.0
+stall_alpha_deg = 25.0
+drag_zero = 0.02
+induced_drag_k = 0.12
+thrust_idle = 3000.0
+thrust_military = 52000.0
+thrust_afterburner = 94000.0
+fuel_flow_idle = 0.2
+fuel_flow_military = 1.2
+fuel_flow_afterburner = 7.0
+spool_time = 1.6
+g_max = 9.0
+g_min = -3.0
+alpha_limit_deg = 23.0
+max_pitch_rate_deg = 125.0
+max_roll_rate_deg = 280.0
+max_yaw_rate_deg = 28.0
+angular_accel_pitch = 8.5
+angular_accel_roll = 18.0
+angular_accel_yaw = 5.0
+
+[sub_resource type="Resource" id="Resource_silhouette"]
+script = ExtResource("11_silhouette")
+body_half = PackedVector2Array(0, -104, 4, -94, 7, -80, 9, -66, 10, -50, 14, -38, 22, -20, 30, -4, 86, 30, 88, 32, 88, 42, 30, 44, 16, 48, 14, 64, 12, 72, 0, 74)
+stabilizer_half = PackedVector2Array(14, 56, 48, 70, 50, 80, 14, 78)
+fin_half = PackedVector2Array()
+center_fin = PackedVector2Array(-2, 30, 2, 30, 2, 74, -2, 74)
+intake_half = PackedVector2Array()
+nozzles = PackedVector2Array(0, 74)
+nozzle_radius = 7.0
+canopy = Vector3(-68, 5, 15)
+detail_lines = PackedVector2Array(88, 22, 88, 50, 36, 43, 76, 42)
+store_scale = Vector2(18.7, 8)
+store_offset_y = 20.0
+
+[sub_resource type="Resource" id="Resource_wingtip_left"]
+script = ExtResource("3_hardpoint")
+id = &"wingtip_left"
+position = Vector3(-4.6, -0.1, 1.4)
+allowed_tags = PackedStringArray("glow")
+max_mass = 120.0
+
+[sub_resource type="Resource" id="Resource_wingtip_right"]
+script = ExtResource("3_hardpoint")
+id = &"wingtip_right"
+position = Vector3(4.6, -0.1, 1.4)
+allowed_tags = PackedStringArray("glow")
+max_mass = 120.0
+
+[sub_resource type="Resource" id="Resource_inner_left"]
+script = ExtResource("3_hardpoint")
+id = &"inner_left"
+position = Vector3(-2.6, -0.35, 1)
+allowed_tags = PackedStringArray("air", "ground")
+max_mass = 250.0
+
+[sub_resource type="Resource" id="Resource_inner_right"]
+script = ExtResource("3_hardpoint")
+id = &"inner_right"
+position = Vector3(2.6, -0.35, 1)
+allowed_tags = PackedStringArray("air", "ground")
+max_mass = 250.0
+
+[sub_resource type="Resource" id="Resource_belly"]
+script = ExtResource("3_hardpoint")
+id = &"belly"
+position = Vector3(0, -0.9, 0.2)
+allowed_tags = PackedStringArray("ground")
+max_mass = 300.0
+
+[resource]
+script = ExtResource("1_def")
+id = &"wasp_w1"
+display_name = "Wasp W1"
+description = "Лёгкий одномоторный истребитель. Самый вёрткий и быстрый в крене, но мало подвесок, слабый радар и короткая дальность."
+role = &"fighter"
+hangar_order = 20
+model_scene = ExtResource("4_model")
+cockpit_scene = ExtResource("5_cockpit")
+flight = SubResource("Resource_flight")
+hit_points = 80.0
+radar_size = 3.0
+silhouette = SubResource("Resource_silhouette")
+radar = ExtResource("9_radar")
+gun = ExtResource("6_gun")
+hardpoints = Array[ExtResource("3_hardpoint")]([SubResource("Resource_wingtip_left"), SubResource("Resource_wingtip_right"), SubResource("Resource_inner_left"), SubResource("Resource_inner_right"), SubResource("Resource_belly")])
+default_weapons = Array[ExtResource("8_weapon_script")]([ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), ExtResource("7_chase_dart"), null])
+flash_count = 24
