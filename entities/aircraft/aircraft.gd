@@ -7,7 +7,15 @@ extends RigidBody3D
 ## Самолёт уничтожен: сбит или разбился о землю. source — кто сбил (null при падении).
 signal destroyed(source: Node3D)
 
+## Свои самолёты под управлением AI (ведомый при сопровождении): их показывают стекло и карта.
+const FRIENDLY_GROUP := &"friendly_aircraft"
+
 @export var definition: AircraftDefinition
+## Самолёт игрока: только он подаёт сигналы кабины (предупреждения, звук пушки, захват) и
+## пользуется помощью в прицеливании. У самолётов AI-пилотов — false.
+@export var is_player: bool = true
+## Сторона для радаров и наведения: свои не видят своих целями.
+@export var side: StringName = &"player"
 
 var control_input := ControlInput.new()
 var flight_model: FlightModel
@@ -56,7 +64,7 @@ func _ready() -> void:
 
 	trackable = Trackable.new()
 	trackable.name = "Trackable"
-	trackable.side = &"player"
+	trackable.side = side
 	trackable.radar_size = definition.radar_size
 	add_child(trackable)
 

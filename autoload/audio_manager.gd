@@ -128,10 +128,17 @@ func world_sound_count() -> int:
 	return _world_sounds
 
 
-# Пока AI-пилотов нет, все сигналы боя исходят от самолёта игрока и звучат без привязки к месту.
-# На этапе 6 звуки чужих самолётов нужно будет озвучивать в их точке (AudioStreamPlayer3D).
+# Сигналы кабины (пушка, пуск, захват) звучат только для самолёта игрока. От чужих самолётов
+# слышны лишь взрывы и попадания — они озвучиваются в своей точке.
 
-func _on_gun_started(_shooter: Node3D) -> void:
+## Источник сигнала — самолёт игрока (или не самолёт вовсе, например мишень в проверках).
+static func _is_player(node: Node) -> bool:
+	return not (node is Aircraft) or (node as Aircraft).is_player
+
+
+func _on_gun_started(shooter: Node3D) -> void:
+	if not _is_player(shooter):
+		return
 	_gun_sources += 1
 	if _gun_tween != null:
 		_gun_tween.kill()
@@ -143,7 +150,9 @@ func _on_gun_started(_shooter: Node3D) -> void:
 	last_sfx = &"gun_loop"
 
 
-func _on_gun_stopped(_shooter: Node3D) -> void:
+func _on_gun_stopped(shooter: Node3D) -> void:
+	if not _is_player(shooter):
+		return
 	_gun_sources = maxi(_gun_sources - 1, 0)
 	if _gun_sources > 0 or not _gun_player.playing:
 		return
@@ -153,15 +162,22 @@ func _on_gun_stopped(_shooter: Node3D) -> void:
 	_gun_tween.tween_callback(_gun_player.stop)
 
 
-func _on_projectile_launched(_projectile: Node3D, _target: Node3D) -> void:
+func _on_projectile_launched(projectile: Node3D, _target: Node3D) -> void:
+	var shooter: Node3D = (projectile as Projectile).shooter() if projectile is Projectile else null
+	if shooter != null and not _is_player(shooter):
+		return
 	_play_sfx(&"launch", -2.0)
 
 
-func _on_lock_acquired(_owner: Node3D, _target: Node3D) -> void:
+func _on_lock_acquired(owner: Node3D, _target: Node3D) -> void:
+	if not _is_player(owner):
+		return
 	_play_sfx(&"lock_on", -6.0)
 
 
-func _on_lock_lost(_owner: Node3D) -> void:
+func _on_lock_lost(owner: Node3D) -> void:
+	if not _is_player(owner):
+		return
 	_play_sfx(&"lock_lost", -8.0)
 
 

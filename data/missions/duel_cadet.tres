@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Enemy_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"cadet"
+position = Vector3(600, 3000.0, -10000)
+heading_deg = 180.0
+speed = 230.0
+
+[resource]
+script = ExtResource("1_mission")
+id = &"duel_cadet"
+display_name = "Дуэль: курсант"
+description = "Один на один с курсантом на таком же Striker S1."
+kind = 2
+order = 110
+aircraft_id = &"striker_s1"
+briefing = "Учебный бой один на один. Противник — курсант на Striker S1, идёт навстречу с 10 км на вашей высоте.\n\nОн медленно реагирует, тянет вполсилы и стреляет издалека. Вспышки ставит поздно и от снаряда не отворачивает — хороший случай попробовать снаряды.\n\nЦель появится на радаре: Tab — выбрать, Enter — пуск после захвата. На встречных не тяните до последнего: проскочите — разворачивайтесь сразу и заходите в хвост."
+time_limit = 300.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Enemy_1")])
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 300
+points_per_second_left = 2

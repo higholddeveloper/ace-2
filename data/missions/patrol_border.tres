@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Spawn_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"cadet"
+position = Vector3(13000, 3600, -38000)
+heading_deg = 195.0
+speed = 230.0
+trigger_point = 2
+
+[sub_resource type="Resource" id="Spawn_2"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"cadet"
+position = Vector3(11000, 3400, -39000)
+heading_deg = 190.0
+speed = 230.0
+trigger_point = 2
+
+[sub_resource type="Resource" id="Spawn_3"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"veteran"
+position = Vector3(-22000, 3500, -32000)
+heading_deg = 110.0
+speed = 230.0
+trigger_point = 4
+
+[sub_resource type="Resource" id="Spawn_4"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(-26000, 2400, -20000)
+heading_deg = 90.0
+speed = 200.0
+task = 1
+destination = Vector2(26000, -20000)
+trigger_point = 4
+
+[sub_resource type="Resource" id="Spawn_5"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(-27000, 2600, -21500)
+heading_deg = 90.0
+speed = 200.0
+task = 1
+destination = Vector2(26000, -21500)
+trigger_point = 4
+
+[resource]
+script = ExtResource("1_mission")
+id = &"patrol_border"
+display_name = "Патрулирование: граница"
+description = "Облететь пять точек вдоль границы и сбить всех нарушителей."
+kind = 5
+order = 70
+aircraft_id = &"striker_s1"
+briefing = "Облетите участок границы: пять контрольных точек по порядку (жёлтые кольца, на карте — зелёные точки маршрута). Кольцо засчитывается, когда пролетаете через него.\n\nПосле второй точки с севера выйдет пара Striker S1. После четвёртой с запада появятся двое штурмовиков-нарушителей — они идут через границу на восток и в бой не вступают — и их прикрывает Wasp W1.\n\nЗадание выполнено, когда пройдены все точки и сбиты все нарушители."
+time_limit = 480.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Spawn_1"), SubResource("Spawn_2"), SubResource("Spawn_3"), SubResource("Spawn_4"), SubResource("Spawn_5")])
+route_points = PackedVector3Array(0, 3000, -9000, 9000, 3200, -18000, 9000, 3200, -30000, -3000, 3000, -36000, -9000, 3000, -22000)
+route_radius = 400.0
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 200
+points_per_second_left = 1

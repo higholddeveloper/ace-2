@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Enemy_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(-900, 2500, -43000)
+heading_deg = 180.0
+speed = 210.0
+task = 1
+destination = Vector2(-500, 12000)
+
+[sub_resource type="Resource" id="Enemy_2"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"veteran"
+position = Vector3(900, 2600, -43000)
+heading_deg = 180.0
+speed = 210.0
+task = 1
+destination = Vector2(500, 12000)
+
+[sub_resource type="Resource" id="Enemy_3"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"veteran"
+position = Vector3(0, 3200, -36000)
+heading_deg = 180.0
+speed = 240.0
+task = 0
+required = false
+
+[resource]
+script = ExtResource("1_mission")
+id = &"intercept_escort"
+display_name = "Перехват с прикрытием"
+description = "Два штурмовика под прикрытием истребителя Wasp W1."
+kind = 3
+order = 40
+aircraft_id = &"striker_s1"
+briefing = "Два штурмовика Anvil A4 идут к аэродрому (синий круг со щитом, 12 км позади вас). Их прикрывает истребитель Wasp W1 — он идёт впереди группы и сразу атакует вас.\n\nСбить нужно оба штурмовика; истребитель прикрытия сбивать не обязательно, но за него дают очки. Пилоты штурмовиков опытные: на пуск отвечают вспышками и резким отворотом, потом возвращаются на курс.\n\nРешайте сами: связать боем истребитель или проскочить мимо него к штурмовикам. Время работает против вас."
+time_limit = 360.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Enemy_1"), SubResource("Enemy_2"), SubResource("Enemy_3")])
+protected_zone = Vector2(0, 12000)
+protected_radius = 2500.0
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 400
+points_per_second_left = 1

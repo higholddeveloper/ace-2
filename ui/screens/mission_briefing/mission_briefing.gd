@@ -2,8 +2,10 @@ extends Control
 ## Выбор задания и брифинг: слева список заданий из ContentRegistry (по полю order),
 ## справа описание выбранного и кнопка «ВЫЛЕТ». Самолёт — выбранный в ангаре (иначе самолёт
 ## задания); «СМЕНИТЬ САМОЛЁТ» открывает ангар. Esc — назад в меню.
+## setup({duels = true}) показывает только дуэли (кнопка «Дуэль» в меню), без него — остальные задания.
 
 var _missions: Array[MissionDefinition] = []
+var _duels: bool = false
 var _selected: MissionDefinition
 var _list: VBoxContainer
 var _title: Label
@@ -12,12 +14,16 @@ var _briefing: Label
 var _launch: Button
 
 
+func setup(params: Dictionary) -> void:
+	_duels = params.get("duels", false)
+
+
 func _ready() -> void:
 	_collect_missions()
 	_build()
 	if _missions.is_empty():
 		_title.text = "ЗАДАНИЙ НЕТ"
-		_briefing.text = "В data/missions/ нет ни одного задания."
+		_briefing.text = "В data/missions/ нет ни одного задания%s." % (" вида «дуэль»" if _duels else "")
 		_launch.disabled = true
 		return
 	var start := _missions[0]
@@ -37,7 +43,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _collect_missions() -> void:
 	for definition in ContentRegistry.get_all(&"missions"):
 		var mission := definition as MissionDefinition
-		if mission != null:
+		if mission != null and mission.is_duel() == _duels:
 			_missions.append(mission)
 	_missions.sort_custom(func(a: MissionDefinition, b: MissionDefinition) -> bool:
 		return a.order < b.order if a.order != b.order else String(a.id) < String(b.id))
@@ -48,12 +54,46 @@ func _select(mission: MissionDefinition) -> void:
 	_title.text = mission.display_name.to_upper()
 	var aircraft := ContentRegistry.get_definition(&"aircraft", MissionFlight.chosen_aircraft(mission, &""))
 	var limit := int(mission.time_limit)
-	_facts.text = "САМОЛЁТ  %s      ВРЕМЯ  %02d:%02d      МИШЕНИ  %d" % [
+	var goal := "МИШЕНИ  %d" % mission.required_hits()
+	if mission.is_duel():
+		goal = "ПРОТИВНИК  %s" % _enemy_text(mission)
+	elif mission.kind == MissionDefinition.Kind.INTERCEPT:
+		goal = "ПЕРЕХВАТ  %d" % mission.required_hits()
+		var escorts := mission.enemies.size() - mission.required_enemy_count()
+		if escorts > 0:
+			goal += "      ПРИКРЫТИЕ  %d" % escorts
+	elif mission.kind == MissionDefinition.Kind.PATROL:
+		goal = "ТОЧЕК  %d      ПРОТИВНИК  %d" % [mission.route_points.size(), mission.required_hits()]
+	elif mission.is_escort():
+		var wingman := ContentRegistry.get_definition(&"aircraft", mission.escorted.aircraft_id)
+		goal = "ВЕДОМЫЙ  %s      ВОЛН АТАК  %d" % [
+				wingman.display_name if wingman != null else String(mission.escorted.aircraft_id), _wave_count(mission)]
+	_facts.text = "САМОЛЁТ  %s      ВРЕМЯ  %02d:%02d      %s" % [
 			aircraft.display_name if aircraft != null else String(mission.aircraft_id),
-			limit / 60, limit % 60, mission.required_hits()]
+			limit / 60, limit % 60, goal]
 	_briefing.text = mission.briefing
 	for button: Button in _list.get_children():
 		button.button_pressed = button.get_meta(&"mission_id") == mission.id
+
+
+## Сколько волн атак: противники с одинаковой задержкой появления — одна волна.
+static func _wave_count(mission: MissionDefinition) -> int:
+	var delays: Array[float] = []
+	for enemy: EnemySpawn in mission.enemies:
+		if enemy != null and not delays.has(enemy.delay):
+			delays.append(enemy.delay)
+	return delays.size()
+
+
+## «Lancer L2 · ветеран»; несколько противников — через запятую.
+static func _enemy_text(mission: MissionDefinition) -> String:
+	var parts := PackedStringArray()
+	for enemy: EnemySpawn in mission.enemies:
+		var aircraft := ContentRegistry.get_definition(&"aircraft", enemy.aircraft_id)
+		var pilot := enemy.pilot()
+		parts.append("%s · %s" % [aircraft.display_name if aircraft != null else String(enemy.aircraft_id),
+				pilot.display_name.to_lower() if pilot != null else String(enemy.pilot_id)])
+	return ", ".join(parts)
 
 
 func _launch_selected() -> void:
@@ -84,7 +124,7 @@ func _build() -> void:
 	margin.add_child(layout)
 
 	var header := Label.new()
-	header.text = "ЗАДАНИЯ"
+	header.text = "ДУЭЛЬ 1×1" if _duels else "ЗАДАНИЯ"
 	header.theme_type_variation = &"HeaderLabel"
 	layout.add_child(header)
 

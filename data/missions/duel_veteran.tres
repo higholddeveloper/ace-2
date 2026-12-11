@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Enemy_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"lancer_l2"
+pilot_id = &"veteran"
+position = Vector3(-800, 3500.0, -12000)
+heading_deg = 180.0
+speed = 230.0
+
+[resource]
+script = ExtResource("1_mission")
+id = &"duel_veteran"
+display_name = "Дуэль: ветеран"
+description = "Перехватчик Lancer L2 с опытным пилотом."
+kind = 2
+order = 120
+aircraft_id = &"striker_s1"
+briefing = "Противник — ветеран на перехватчике Lancer L2. Радар у него видит на 150 км, а снаряды он пускает с дальней дистанции — держите палец на вспышках (C).\n\nНа виражах Lancer L2 тяжелее Striker S1: втягивайте его в маневренный бой и добивайте пушкой.\n\nПо вам летит снаряд — РУД назад, вспышки и резкий разворот поперёк снаряда."
+time_limit = 300.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Enemy_1")])
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 500
+points_per_second_left = 2

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="AiPilotProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/ai_pilot_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+id = &"cadet"
+display_name = "Курсант"
+description = "Медленно реагирует, тянет вполсилы, стреляет издалека и мажет. Вспышки ставит с опозданием и не уходит от снаряда разворотом."
+reaction_time = 0.9
+g_use = 0.6
+min_altitude = 700.0
+gun_fire_cone_deg = 3.0
+aim_wander_deg = 2.2
+gun_range = 1000.0
+burst_time = 0.6
+burst_pause = 2.5
+uses_projectiles = true
+projectile_interval = 18.0
+projectile_range_fraction = 0.45
+uses_flashes = true
+flash_delay = 1.6
+evades_projectiles = false

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="AiPilotProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/ai_pilot_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+id = &"ace"
+display_name = "Ас"
+description = "Мгновенная реакция, полная перегрузка, точная стрельба с короткой дистанции и пуски с выгодной дальности."
+reaction_time = 0.2
+g_use = 1.0
+min_altitude = 350.0
+gun_fire_cone_deg = 1.2
+aim_wander_deg = 0.4
+gun_range = 800.0
+burst_time = 0.4
+burst_pause = 0.9
+uses_projectiles = true
+projectile_interval = 7.0
+projectile_range_fraction = 0.7
+uses_flashes = true
+flash_delay = 0.3
+evades_projectiles = true

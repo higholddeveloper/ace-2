@@ -86,6 +86,7 @@ func _draw() -> void:
 		_draw_readout_box(center + Vector2(-WINDOW_BOX_OFFSET.x, WINDOW_BOX_OFFSET.y), "%d" % roundi(speed_kmh), color, true)
 		_draw_readout_box(center + WINDOW_BOX_OFFSET, "%d" % roundi(altitude), color, true)
 		_draw_ground_targets()
+		_draw_friendlies()
 		_draw_targets(color)
 		_draw_bomb_sight()
 		_draw_checkpoint()
@@ -109,6 +110,7 @@ func _draw() -> void:
 
 	_draw_status_block(model, color)
 	_draw_ground_targets()
+	_draw_friendlies()
 	_draw_targets(color)
 	_draw_bomb_sight()
 	_draw_checkpoint()
@@ -386,6 +388,43 @@ func _draw_ground_targets() -> void:
 		_outlined_text(at + Vector2(0.0, half + 20.0), "%.1f" % (distance / 1000.0), Palette.TARGET)
 
 
+## Свои самолёты (ведомый при сопровождении): синий круг с дальностью и прочностью; вне кадра
+## или позади — синяя стрелка у края экрана в его сторону.
+func _draw_friendlies() -> void:
+	if not aircraft.alive:
+		return
+	for node in get_tree().get_nodes_in_group(Aircraft.FRIENDLY_GROUP):
+		var friend := node as Aircraft
+		if friend == null or friend == aircraft or not friend.alive or friend.is_queued_for_deletion():
+			continue
+		var position := friend.global_position
+		var label := "ВЕДОМЫЙ  %.1f км  %d%%" % [aircraft.global_position.distance_to(position) / 1000.0,
+				roundi(friend.damage_model.fraction() * 100.0)]
+		var color := Palette.NAV_BLUE if friend.damage_model.fraction() > 0.35 else Palette.DANGER
+		var margin := 90.0
+		var safe_area := Rect2(Vector2(margin, margin), size - Vector2(margin, margin) * 2.0)
+		if not camera.is_position_behind(position) and safe_area.has_point(_screen(position)):
+			var at := _screen(position)
+			draw_arc(at, 20.0, 0.0, TAU, 32, Palette.OUTLINE, MARKER_OUTLINE_WIDTH, true)
+			draw_arc(at, 20.0, 0.0, TAU, 32, color, MARKER_LINE_WIDTH, true)
+			_outlined_text(at + Vector2(0.0, 44.0), label, color)
+			continue
+		_draw_edge_arrow(position, label, color)
+
+
+## Стрелка у края экрана в сторону точки вне кадра, с подписью.
+func _draw_edge_arrow(position: Vector3, label: String, color: Color) -> void:
+	var local := camera.global_transform.affine_inverse() * position
+	var direction := Vector2(local.x, -local.y)
+	direction = Vector2.UP if direction.length() < 0.001 else direction.normalized()
+	var at := size * 0.5 + Vector2(direction.x * size.x * 0.36, direction.y * size.y * 0.36)
+	var side := direction.orthogonal()
+	_line(at + direction * 18.0, at - direction * 10.0 + side * 12.0, color, 2.0)
+	_line(at + direction * 18.0, at - direction * 10.0 - side * 12.0, color, 2.0)
+	_line(at - direction * 10.0 + side * 12.0, at - direction * 10.0 - side * 12.0, color, 2.0)
+	_text(at + Vector2(0.0, 40.0 if direction.y < 0.0 else -26.0), label, HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, color)
+
+
 ## Бомбовый прицел (режим ЗЕМЛЯ): кружок там, куда упадёт бомба, если сбросить её сейчас,
 ## и линия падения к нему от метки вектора скорости. Если точка падения ниже края стекла,
 ## кружок прижат к краю, а стрелка показывает, что точка ещё ниже — нужно опустить нос.
@@ -526,15 +565,7 @@ func _draw_checkpoint() -> void:
 			_text(screen + Vector2(0.0, half + 22.0), label, HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, color)
 			return
 	# Точка вне кадра или позади: стрелка у края экрана в её сторону.
-	var local := camera.global_transform.affine_inverse() * position
-	var direction := Vector2(local.x, -local.y)
-	direction = Vector2.UP if direction.length() < 0.001 else direction.normalized()
-	var at := size * 0.5 + Vector2(direction.x * size.x * 0.36, direction.y * size.y * 0.36)
-	var side := direction.orthogonal()
-	_line(at + direction * 18.0, at - direction * 10.0 + side * 12.0, color, 2.0)
-	_line(at + direction * 18.0, at - direction * 10.0 - side * 12.0, color, 2.0)
-	_line(at - direction * 10.0 + side * 12.0, at - direction * 10.0 - side * 12.0, color, 2.0)
-	_text(at + Vector2(0.0, 40.0 if direction.y < 0.0 else -26.0), label, HORIZONTAL_ALIGNMENT_CENTER, SMALL_FONT_SIZE, color)
+	_draw_edge_arrow(position, label, color)
 
 
 func _draw_weapons_block(color: Color) -> void:

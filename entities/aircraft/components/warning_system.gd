@@ -167,11 +167,28 @@ func _apply(wanted: Dictionary[StringName, int]) -> void:
 	for id: StringName in active.keys():
 		if not wanted.has(id):
 			active.erase(id)
-			EventBus.warning_cleared.emit(id)
+			if _announces():
+				EventBus.warning_cleared.emit(id)
 	for id: StringName in wanted:
 		if active.get(id, -1) != wanted[id]:
 			active[id] = wanted[id]
-			EventBus.warning_raised.emit(id, wanted[id])
+			if _announces():
+				EventBus.warning_raised.emit(id, wanted[id])
+
+
+## Предупреждения в общую шину (кабина, звук) публикует только самолёт игрока;
+## AI-пилот читает active напрямую.
+func _announces() -> bool:
+	return aircraft != null and aircraft.is_player
+
+
+## Снаряды, которые сейчас летят в этот самолёт (живые узлы).
+func incoming_projectiles() -> Array[Node3D]:
+	var result: Array[Node3D] = []
+	for projectile in _incoming:
+		if is_instance_valid(projectile) and not projectile.is_queued_for_deletion():
+			result.append(projectile)
+	return result
 
 
 func _measure_radar_altitude() -> float:

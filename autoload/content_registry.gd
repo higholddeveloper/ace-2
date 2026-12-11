@@ -5,7 +5,7 @@ extends Node
 
 const DATA_ROOT := "res://data"
 const CATEGORIES: Array[StringName] = [
-	&"aircraft", &"weapons", &"radars", &"loadouts", &"missions", &"factions",
+	&"aircraft", &"weapons", &"radars", &"loadouts", &"ai", &"missions", &"factions",
 ]
 
 ## Проблемы, найденные при последней загрузке. Пустой массив — контент в порядке.

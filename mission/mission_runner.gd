@@ -1,21 +1,31 @@
 class_name MissionRunner
 extends Node
-## Ход задания: таймер, счёт сбитых мишеней, выполнение или провал, очки.
+## Ход задания: таймер, счёт сбитых мишеней, состояние ведомого, выполнение или провал, очки.
 ## Сцена задания сообщает о событиях (register_hit, register_eliminated); HUD и панель
 ## находят раннер через группу GROUP и показывают цель задания, время и итог.
 
 signal finished(success: bool)
 
 const GROUP := &"mission_runner"
+## Очки за целого ведомого при выполнении сопровождения (пропорционально прочности).
+const ESCORT_HEALTH_POINTS := 500.0
 
 enum State { IDLE, RUNNING, SUCCESS, FAILED }
-enum FailReason { NONE, TIME_OUT, ELIMINATED }
+enum FailReason { NONE, TIME_OUT, ELIMINATED, BREACHED, ESCORT_LOST }
 
 var definition: MissionDefinition
 var state: State = State.IDLE
 var fail_reason: FailReason = FailReason.NONE
 var elapsed: float = 0.0
 var hits: int = 0
+## Сбитые необязательные цели (прикрытие): только очки.
+var bonus_hits: int = 0
+## Сопровождение: прочность ведомого (0..1) и расстояние до его точки назначения, м
+## (сцена обновляет каждый кадр; −1 — нет ведомого).
+var escort_health: float = 1.0
+var escort_distance: float = -1.0
+## Патрулирование: сколько точек маршрута пройдено.
+var route_reached: int = 0
 
 
 func _enter_tree() -> void:
@@ -28,6 +38,10 @@ func start(mission: MissionDefinition) -> void:
 	fail_reason = FailReason.NONE
 	elapsed = 0.0
 	hits = 0
+	bonus_hits = 0
+	escort_health = 1.0
+	escort_distance = -1.0
+	route_reached = 0
 	EventBus.mission_started.emit(definition.id)
 
 
@@ -43,8 +57,47 @@ func register_hit() -> void:
 	if state != State.RUNNING:
 		return
 	hits += 1
-	if hits >= definition.required_hits():
+	_check_goals()
+
+
+## Патрулирование: пройдена ещё одна точка маршрута.
+func register_route_point(reached: int) -> void:
+	if state != State.RUNNING:
+		return
+	route_reached = reached
+	_check_goals()
+
+
+## Выполнено, когда сбиты нужные цели и (если есть маршрут) пройдены все точки.
+func _check_goals() -> void:
+	if hits < definition.required_hits():
+		return
+	if definition.has_route() and route_reached < definition.route_points.size():
+		return
+	_finish(true, FailReason.NONE)
+
+
+func register_bonus_hit() -> void:
+	if state == State.RUNNING:
+		bonus_hits += 1
+
+
+## Цель перехвата дошла до охраняемого объекта.
+func register_breach() -> void:
+	if state == State.RUNNING:
+		_finish(false, FailReason.BREACHED)
+
+
+## Ведомый дошёл до точки назначения.
+func register_delivered() -> void:
+	if state == State.RUNNING:
 		_finish(true, FailReason.NONE)
+
+
+func register_escort_lost() -> void:
+	if state == State.RUNNING:
+		escort_health = 0.0
+		_finish(false, FailReason.ESCORT_LOST)
 
 
 func register_eliminated() -> void:
@@ -67,22 +120,47 @@ func time_left() -> float:
 
 
 func score() -> int:
-	return score_for(definition, hits, time_left(), state == State.SUCCESS)
+	return score_for(definition, hits + bonus_hits, time_left(), state == State.SUCCESS, escort_health)
 
 
-## Очки: за каждую сбитую мишень и, при выполнении, за оставшееся время.
-static func score_for(mission: MissionDefinition, hit_count: int, seconds_left: float, success: bool) -> int:
+## Очки: за каждую сбитую цель (и прикрытие тоже) и, при выполнении, за оставшееся время;
+## при сопровождении — ещё за уцелевшую прочность ведомого.
+static func score_for(mission: MissionDefinition, hit_count: int, seconds_left: float, success: bool,
+		escort_left: float = 0.0) -> int:
 	var total := hit_count * mission.points_per_target
 	if success:
 		total += int(seconds_left) * mission.points_per_second_left
+		if mission.is_escort():
+			total += roundi(escort_left * ESCORT_HEALTH_POINTS)
 	return total
+
+
+## Очки за уцелевшего ведомого (только при выполнении сопровождения).
+func escort_points() -> int:
+	if state != State.SUCCESS or not definition.is_escort():
+		return 0
+	return roundi(escort_health * ESCORT_HEALTH_POINTS)
 
 
 ## Строка цели задания для HUD и панели.
 func objective_text() -> String:
 	if definition == null:
 		return ""
-	return "МИШЕНИ  %d/%d" % [hits, definition.required_hits()]
+	var label := "МИШЕНИ"
+	match definition.kind:
+		MissionDefinition.Kind.DUEL:
+			label = "ПРОТИВНИК"
+		MissionDefinition.Kind.INTERCEPT:
+			label = "ПЕРЕХВАТ"
+		MissionDefinition.Kind.PATROL:
+			return "ТОЧКИ  %d/%d   ПРОТИВНИК  %d/%d" % [route_reached, definition.route_points.size(),
+					hits, definition.required_hits()]
+		MissionDefinition.Kind.ESCORT:
+			var text := "ВЕДОМЫЙ  %d%%" % roundi(escort_health * 100.0)
+			if escort_distance >= 0.0:
+				text += "   ДО ЦЕЛИ %.0f КМ" % ceilf(escort_distance / 1000.0)
+			return text
+	return "%s  %d/%d" % [label, hits, definition.required_hits()]
 
 
 ## Крупная надпись по итогам; пустая, пока задание идёт. Причину провала даёт fail_reason_text().
@@ -101,6 +179,10 @@ static func fail_reason_text(reason: FailReason) -> String:
 			return "ВРЕМЯ ВЫШЛО"
 		FailReason.ELIMINATED:
 			return "САМОЛЁТ ВЫБЫЛ"
+		FailReason.BREACHED:
+			return "ЦЕЛЬ ДОШЛА ДО ОБЪЕКТА"
+		FailReason.ESCORT_LOST:
+			return "ВЕДОМЫЙ СБИТ"
 	return ""
 
 
@@ -109,6 +191,13 @@ func results() -> Dictionary:
 	return {
 		"mission_id": definition.id,
 		"title": definition.display_name,
+		"duel": definition.is_duel(),
+		"kind": definition.kind,
+		"bonus_hits": bonus_hits,
+		"escort": definition.is_escort(),
+		"route_reached": route_reached,
+		"route_total": definition.route_points.size(),
+		"escort_health": escort_health,
 		"success": state == State.SUCCESS,
 		"fail_reason": fail_reason_text(fail_reason),
 		"hits": hits,
@@ -116,8 +205,9 @@ func results() -> Dictionary:
 		"elapsed": elapsed,
 		"time_left": time_left(),
 		"time_limit": definition.time_limit,
-		"points_targets": hits * definition.points_per_target,
-		"points_time": score() - hits * definition.points_per_target,
+		"points_targets": (hits + bonus_hits) * definition.points_per_target,
+		"points_escort": escort_points(),
+		"points_time": score() - (hits + bonus_hits) * definition.points_per_target - escort_points(),
 		"score": score(),
 	}
 

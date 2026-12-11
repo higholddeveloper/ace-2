@@ -205,7 +205,8 @@ func lead_point() -> Variant:
 ## Цель для помощи в прицеливании пушки: выбранная, иначе ближайшая чужая, чьё упреждение
 ## в круге помощи (gun_definition.aim_assist_deg) и ближе aim_assist_range. Нет — null.
 func gun_assist_target() -> Trackable:
-	if gun_definition == null or gun_definition.aim_assist_deg <= 0.0:
+	# Помощь в прицеливании — подсказка для человека; AI-пилот целится сам.
+	if gun_definition == null or gun_definition.aim_assist_deg <= 0.0 or not aircraft.is_player:
 		return null
 	var candidates: Array[Trackable] = []
 	if designated != null and is_instance_valid(designated):
@@ -306,6 +307,14 @@ func _designate_next() -> void:
 	_forget_eliminated_target()
 	var index := candidates.find(designated) if designated != null else -1
 	designated = candidates[(index + 1) % candidates.size()]
+
+
+## Назначить цель напрямую (AI-пилот): то же, что выбор кнопкой, но без конуса перед носом.
+func designate(target: Trackable) -> void:
+	if target == designated:
+		return
+	designated = target
+	_update_lock()
 
 
 ## Выбранная цель выбыла из игры (узел освобождён): забываем её до любых обращений к ней,

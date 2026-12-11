@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="AiPilotProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/ai_pilot_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+id = &"veteran"
+display_name = "Ветеран"
+description = "Уверенный пилот: держит упреждение, стреляет короткими очередями, вспышки и разворот поперёк снаряда."
+reaction_time = 0.45
+g_use = 0.85
+min_altitude = 500.0
+gun_fire_cone_deg = 2.0
+aim_wander_deg = 1.0
+gun_range = 900.0
+burst_time = 0.5
+burst_pause = 1.4
+uses_projectiles = true
+projectile_interval = 10.0
+projectile_range_fraction = 0.6
+uses_flashes = true
+flash_delay = 0.8
+evades_projectiles = true

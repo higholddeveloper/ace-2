@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Spawn_0"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(-400, 2800, -900)
+heading_deg = 0.0
+speed = 220.0
+task = 1
+destination = Vector2(0, -36000)
+
+[sub_resource type="Resource" id="Spawn_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"cadet"
+position = Vector3(2500, 3500, -24000)
+heading_deg = 180.0
+speed = 230.0
+required = false
+attacks = 1
+uses_projectiles = false
+
+[sub_resource type="Resource" id="Spawn_2"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"cadet"
+position = Vector3(-14000, 3200, -26000)
+heading_deg = 120.0
+speed = 230.0
+required = false
+attacks = 1
+delay = 45.0
+uses_projectiles = false
+
+[sub_resource type="Resource" id="Spawn_3"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"cadet"
+position = Vector3(-15000, 3000, -28000)
+heading_deg = 120.0
+speed = 230.0
+required = false
+attacks = 1
+delay = 45.0
+uses_projectiles = false
+
+[sub_resource type="Resource" id="Spawn_4"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"veteran"
+position = Vector3(14000, 3600, -36000)
+heading_deg = 240.0
+speed = 230.0
+required = false
+attacks = 1
+delay = 90.0
+uses_projectiles = false
+
+[sub_resource type="Resource" id="Spawn_5"]
+script = ExtResource("2_enemy")
+aircraft_id = &"striker_s1"
+pilot_id = &"veteran"
+position = Vector3(16000, 3800, -34000)
+heading_deg = 240.0
+speed = 230.0
+required = false
+attacks = 0
+delay = 90.0
+
+[resource]
+script = ExtResource("1_mission")
+id = &"escort_strike"
+display_name = "Сопровождение: штурмовик"
+description = "Доведите свой штурмовик до аэродрома в 36 км к северу."
+kind = 4
+order = 50
+aircraft_id = &"striker_s1"
+briefing = "Наш штурмовик Anvil A4 возвращается на аэродром в 36 км к северу (зелёный флажок на карте). Он медленный, без форсажа и не отстреливается — ваша задача довести его целым. Нападающие бьют по нему из пушек, снарядов не пускают.\n\nПо пути его будут перехватывать истребители Striker S1: сначала один, потом пара с северо-запада, под конец ещё двое — один из них пойдёт на вас, чтобы отвлечь. Ведомый на стекле — синий круг с прочностью; если он позади, у края экрана синяя стрелка.\n\nСбит ведомый — задание провалено. За каждого сбитого и за уцелевшую прочность ведомого — очки."
+time_limit = 300.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Spawn_1"), SubResource("Spawn_2"), SubResource("Spawn_3"), SubResource("Spawn_4"), SubResource("Spawn_5")])
+escorted = SubResource("Spawn_0")
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 200
+points_per_second_left = 1

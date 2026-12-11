@@ -29,6 +29,15 @@
 | Форсаж есть / нет | `FlightModelParams.has_afterburner`, `burner_threshold()`, `max_thrust()` | `flight_model_params.gd` |
 | Ангар и выбор самолёта | экран `hangar`, `GameSession.aircraft_id`, `MissionFlight.chosen_aircraft()` | `ui/screens/hangar/`, `scenes/mission/` |
 | Раскладка загрузки по точкам | `WeaponSystem.fit_loadout()`, `default_stores()` | `weapon_system.gd` |
+| AI-пилот | `AiPilotSource`, режимы `State.PATROL/PURSUIT/EVADE/RECOVER/TRANSIT` | `entities/aircraft/control/ai_pilot_source.gd` |
+| Уровни AI-пилотов | `AiPilotProfile`; `cadet` (курсант), `veteran` (ветеран), `ace` (ас) | `data/definitions/`, `data/ai/` |
+| Дуэль и противник в задании | `MissionDefinition.Kind.DUEL`, `enemies`, `EnemySpawn`; задания `duel_cadet`, `duel_veteran`, `duel_ace` | `data/definitions/`, `data/missions/` |
+| Перехват и охраняемый объект | `MissionDefinition.Kind.INTERCEPT`, `protected_zone`, `protected_radius`, `MapZone.Kind.PROTECTED`, `MissionRunner.FailReason.BREACHED`; задания `intercept_strike`, `intercept_escort` | `data/definitions/`, `data/missions/`, `mission/` |
+| Задача AI-пилота | `AiPilotSource.Task` (`FIGHT`, `TRANSIT`), `destination`, `cruise_speed`, сигнал `destination_reached`; `EnemySpawn.task`, `destination`, `required` (прикрытие — `false`) | `ai_pilot_source.gd`, `enemy_spawn.gd` |
+| Сопровождение и ведомый | `MissionDefinition.Kind.ESCORT`, `escorted`, `escort_arrive_radius`, `MissionFlight.escorted_aircraft`, `MissionRunner.FailReason.ESCORT_LOST`, `register_delivered()`, `escort_points()`; `MapZone.Kind.DESTINATION`; группа `Aircraft.FRIENDLY_GROUP`; задания `escort_strike`, `escort_breakthrough` | `data/definitions/`, `data/missions/`, `mission/`, `scenes/mission/` |
+| Патрулирование | `MissionDefinition.Kind.PATROL`, `route_points`, `route_radius`, `has_route()`; `MissionFlight.route`; `MissionRunner.route_reached`, `register_route_point()`; `EnemySpawn.trigger_point`; задания `patrol_border`, `patrol_far_line` | `data/definitions/`, `data/missions/`, `mission/`, `scenes/mission/` |
+| Волны атак | `EnemySpawn.delay`, `attacks` (`Attack.PLAYER`, `Attack.ESCORTED`), `uses_projectiles`, `pilot_for_spawn()` | `enemy_spawn.gd` |
+| Свой / чужой самолёт | `Aircraft.is_player`, `Aircraft.side` (`player`, `enemy`) | `entities/aircraft/aircraft.gd` |
 | Помощь пушки и неконтактное попадание | `WeaponDefinition.aim_assist_deg`, `aim_assist_range`, `hit_radius`; `WeaponSystem.gun_assist_target()`, `gun_assist_direction()`, `lead_point_for()`; круг «ОГОНЬ» на прицеле | `weapon_system.gd`, `gun_ballistics.gd`, `hud.gd` |
 
 Правило для нового кода: слово `projectile` означает снаряд, который сам доворачивает к цели. Для пуль пушки используй `bullet`.

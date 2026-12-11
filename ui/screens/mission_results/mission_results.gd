@@ -83,9 +83,24 @@ func _build(results: Dictionary) -> void:
 		table.add_theme_constant_override("h_separation", 60)
 		table.add_theme_constant_override("v_separation", 12)
 		layout.add_child(table)
-		_row(table, "Мишени", "%d / %d" % [int(results.get("hits", 0)), int(results.get("required", 0))])
+		var duel: bool = results.get("duel", false)
+		var intercept: bool = int(results.get("kind", 0)) == MissionDefinition.Kind.INTERCEPT
+		var escort: bool = results.get("escort", false)
+		var patrol: bool = int(results.get("kind", 0)) == MissionDefinition.Kind.PATROL
+		var goal_label := "Противник" if duel or patrol else ("Перехвачено" if intercept else "Мишени")
+		if int(results.get("route_total", 0)) > 0:
+			_row(table, "Точки маршрута", "%d / %d" % [int(results.get("route_reached", 0)), int(results.get("route_total", 0))])
+		if escort:
+			_row(table, "Ведомый", "%d%%" % roundi(float(results.get("escort_health", 0.0)) * 100.0))
+			_row(table, "Сбито нападающих", str(int(results.get("bonus_hits", 0))))
+		else:
+			_row(table, goal_label, "%d / %d" % [int(results.get("hits", 0)), int(results.get("required", 0))])
+		if int(results.get("bonus_hits", 0)) > 0 and not escort:
+			_row(table, "Сбито прикрытие", str(int(results.get("bonus_hits", 0))))
 		_row(table, "Время", "%s из %s" % [_clock(results.get("elapsed", 0.0)), _clock(results.get("time_limit", 0.0))])
-		_row(table, "Очки за мишени", str(int(results.get("points_targets", 0))))
+		_row(table, "Очки за победу" if duel else ("Очки за сбитых" if intercept or escort or patrol else "Очки за мишени"), str(int(results.get("points_targets", 0))))
+		if escort:
+			_row(table, "Очки за ведомого", str(int(results.get("points_escort", 0))))
 		_row(table, "Бонус за время", str(int(results.get("points_time", 0))))
 		layout.add_child(HSeparator.new())
 		var total := HBoxContainer.new()

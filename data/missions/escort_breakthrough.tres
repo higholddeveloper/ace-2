@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Spawn_0"]
+script = ExtResource("2_enemy")
+aircraft_id = &"lancer_l2"
+pilot_id = &"veteran"
+position = Vector3(-400, 3200, -900)
+heading_deg = 0.0
+speed = 240.0
+task = 1
+destination = Vector2(0, -45000)
+
+[sub_resource type="Resource" id="Spawn_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"veteran"
+position = Vector3(3000, 3800, -26000)
+heading_deg = 190.0
+speed = 230.0
+required = false
+attacks = 1
+uses_projectiles = false
+
+[sub_resource type="Resource" id="Spawn_2"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"veteran"
+position = Vector3(-3000, 3600, -27000)
+heading_deg = 170.0
+speed = 230.0
+required = false
+attacks = 0
+
+[sub_resource type="Resource" id="Spawn_3"]
+script = ExtResource("2_enemy")
+aircraft_id = &"lancer_l2"
+pilot_id = &"veteran"
+position = Vector3(-16000, 4000, -34000)
+heading_deg = 120.0
+speed = 230.0
+required = false
+attacks = 1
+delay = 50.0
+uses_projectiles = false
+
+[sub_resource type="Resource" id="Spawn_4"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"veteran"
+position = Vector3(-17000, 3800, -32000)
+heading_deg = 120.0
+speed = 230.0
+required = false
+attacks = 1
+delay = 50.0
+uses_projectiles = false
+
+[sub_resource type="Resource" id="Spawn_5"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"ace"
+position = Vector3(15000, 4200, -44000)
+heading_deg = 235.0
+speed = 230.0
+required = false
+attacks = 1
+delay = 100.0
+
+[resource]
+script = ExtResource("1_mission")
+id = &"escort_breakthrough"
+display_name = "Сопровождение: прорыв"
+description = "Разведчик прорывается домой через заслон истребителей."
+kind = 4
+order = 60
+aircraft_id = &"striker_s1"
+briefing = "Разведчик Lancer L2 возвращается с задания, до аэродрома 45 км к северу. Противник поднял заслон: ветераны на Wasp W1 и Lancer L2, а в последней волне — ас со снарядами.\n\nРазведчик опытный: на пуск по нему отвечает вспышками и отворотом, но потом возвращается на курс и теряет время. Не давайте истребителям выходить ему в хвост — связывайте их боем раньше, чем они дойдут до него.\n\nСбит ведомый или вышло время — задание провалено."
+time_limit = 330.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Spawn_1"), SubResource("Spawn_2"), SubResource("Spawn_3"), SubResource("Spawn_4"), SubResource("Spawn_5")])
+escorted = SubResource("Spawn_0")
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 250
+points_per_second_left = 1

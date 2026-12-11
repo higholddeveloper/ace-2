@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Enemy_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"ace"
+position = Vector3(0, 3000.0, -9000)
+heading_deg = 180.0
+speed = 230.0
+
+[resource]
+script = ExtResource("1_mission")
+id = &"duel_ace"
+display_name = "Дуэль: ас"
+description = "Ас на лёгком истребителе Wasp W1."
+kind = 2
+order = 130
+aircraft_id = &"striker_s1"
+briefing = "Противник — ас на лёгком истребителе Wasp W1. Он быстро реагирует, тянет полную перегрузку и точно стреляет с короткой дистанции. Вспышки у него ставятся почти сразу.\n\nWasp W1 вертлявее Striker S1, зато радар у него слабый (60 км). Не давайте ему зайти в хвост: не теряйте скорость и не ввязывайтесь в долгий вираж на малой скорости."
+time_limit = 360.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Enemy_1")])
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 800
+points_per_second_left = 2

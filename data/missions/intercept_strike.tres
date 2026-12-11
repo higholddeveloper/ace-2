@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Enemy_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(-1200, 2500, -42000)
+heading_deg = 180.0
+speed = 210.0
+task = 1
+destination = Vector2(-600, 12000)
+
+[sub_resource type="Resource" id="Enemy_2"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(0, 2700, -41000)
+heading_deg = 180.0
+speed = 210.0
+task = 1
+destination = Vector2(0, 12000)
+
+[sub_resource type="Resource" id="Enemy_3"]
+script = ExtResource("2_enemy")
+aircraft_id = &"anvil_a4"
+pilot_id = &"cadet"
+position = Vector3(1200, 2500, -42000)
+heading_deg = 180.0
+speed = 210.0
+task = 1
+destination = Vector2(600, 12000)
+
+[resource]
+script = ExtResource("1_mission")
+id = &"intercept_strike"
+display_name = "Перехват: штурмовики"
+description = "Три штурмовика идут к аэродрому за вашей спиной — сбить всех."
+kind = 3
+order = 30
+aircraft_id = &"striker_s1"
+briefing = "С севера к нашему аэродрому идёт группа из трёх штурмовиков Anvil A4. Аэродром — синий круг со щитом на карте, в 12 км позади вас.\n\nСтартуете курсом на север, навстречу группе. Штурмовики медленные и без форсажа, в бой не вступают, но вспышки ставят. Если хоть один долетит до аэродрома — задание провалено.\n\nРадар покажет группу примерно через минуту. Снаряды берегите: их 4, а целей 3 — добивайте пушкой с хвоста."
+time_limit = 360.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Enemy_1"), SubResource("Enemy_2"), SubResource("Enemy_3")])
+protected_zone = Vector2(0, 12000)
+protected_radius = 2500.0
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 300
+points_per_second_left = 1

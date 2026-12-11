@@ -33,6 +33,11 @@ func launch_setup(weapon: WeaponDefinition, shooter: Node3D, shooter_side: Strin
 	transform = start
 
 
+## Кто пустил снаряд; null, если стрелок уже удалён.
+func shooter() -> Node3D:
+	return _shooter if is_instance_valid(_shooter) else null
+
+
 func _ready() -> void:
 	_registry = TargetRegistry.find(self)
 	_build_visual()

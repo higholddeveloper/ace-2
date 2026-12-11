@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="MissionDefinition" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/mission_definition.gd" id="1_mission"]
+[ext_resource type="Script" path="res://data/definitions/enemy_spawn.gd" id="2_enemy"]
+
+[sub_resource type="Resource" id="Spawn_1"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"veteran"
+position = Vector3(-24000, 4000, -30000)
+heading_deg = 125.0
+speed = 230.0
+trigger_point = 1
+
+[sub_resource type="Resource" id="Spawn_2"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"veteran"
+position = Vector3(-25000, 3800, -28000)
+heading_deg = 120.0
+speed = 230.0
+trigger_point = 1
+
+[sub_resource type="Resource" id="Spawn_3"]
+script = ExtResource("2_enemy")
+aircraft_id = &"lancer_l2"
+pilot_id = &"veteran"
+position = Vector3(12000, 4500, -56000)
+heading_deg = 200.0
+speed = 230.0
+trigger_point = 3
+
+[sub_resource type="Resource" id="Spawn_4"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"veteran"
+position = Vector3(8000, 4200, -55000)
+heading_deg = 195.0
+speed = 230.0
+trigger_point = 3
+
+[sub_resource type="Resource" id="Spawn_5"]
+script = ExtResource("2_enemy")
+aircraft_id = &"wasp_w1"
+pilot_id = &"ace"
+position = Vector3(28000, 4000, -22000)
+heading_deg = 255.0
+speed = 230.0
+trigger_point = 5
+
+[resource]
+script = ExtResource("1_mission")
+id = &"patrol_far_line"
+display_name = "Патрулирование: дальний рубеж"
+description = "Шесть точек дальнего рубежа; противник опытный."
+kind = 5
+order = 80
+aircraft_id = &"striker_s1"
+briefing = "Дальний рубеж: шесть контрольных точек по большому кругу. Противник знает маршрут и встречает на нём.\n\nПосле первой точки с запада выйдет пара Wasp W1 с ветеранами. После третьей с севера — Lancer L2 со снарядами и ещё один Wasp W1. После пятой с востока придёт ас.\n\nЗадание выполнено, когда пройдены все точки и сбиты все. Не тратьте снаряды на первую пару — ас в конце."
+time_limit = 540.0
+enemies = Array[ExtResource("2_enemy")]([SubResource("Spawn_1"), SubResource("Spawn_2"), SubResource("Spawn_3"), SubResource("Spawn_4"), SubResource("Spawn_5")])
+route_points = PackedVector3Array(0, 3500, -10000, -10000, 3500, -20000, -10000, 4000, -34000, 4000, 4000, -42000, 14000, 3500, -30000, 8000, 3000, -14000)
+route_radius = 400.0
+spawn_altitude = 3000.0
+spawn_speed = 230.0
+points_per_target = 250
+points_per_second_left = 1

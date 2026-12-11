@@ -1,9 +1,11 @@
 class_name PanelMap
 extends PanelGauge
 ## Полётная карта вместо компаса: вид сверху, север вверх. Показывает самолёт игрока (стрелка
-## по курсу), зоны мишеней (активные — пурпурные, отработанные — тусклые), маршрут контрольных
-## точек и контакты радара. Масштаб подбирается сам, чтобы в кадр вошли все зоны, маршрут
-## и самолёт; сетка — шагом масштаба. Над картой — курс цифрами (то, что раньше давал компас).
+## по курсу), зоны мишеней (активные — пурпурные, отработанные — тусклые), охраняемый объект
+## (синий круг со щитом), точку назначения ведомого (зелёный флажок), ведомого (синяя стрелка),
+## маршрут контрольных точек и контакты радара с линиями курса.
+## Масштаб подбирается сам, чтобы в кадр вошли все зоны, маршрут, контакты и самолёт; сетка —
+## шагом масштаба. Над картой — курс цифрами (то, что раньше давал компас).
 
 const HEADER_HEIGHT := 36.0
 const FOOTER_HEIGHT := 30.0
@@ -13,6 +15,8 @@ const MAX_CELLS := 3.0
 const MIN_HALF_EXTENT := 4000.0  ## м, самый крупный масштаб: половина стороны карты
 const MARGIN := 0.12  ## запас вокруг содержимого, доля размера
 const CONTACT_COLOR := Palette.NAV_BLUE
+const COURSE_LOOKAHEAD := 60.0  ## с: длина линии курса у контакта радара
+const COURSE_MAX_PX := 40.0
 
 ## Текущая половина стороны карты, м. Меняется с запасом, чтобы масштаб не дёргался.
 var half_extent: float = 0.0
@@ -40,6 +44,7 @@ func _draw_content() -> void:
 		_draw_zone(square, zone)
 	_draw_route(square, route)
 	_draw_contacts(square)
+	_draw_friendlies(square)
 	_draw_aircraft(square, heading)
 	draw_rect(square, Color(Palette.TURQUOISE, 0.6), false, 1.5)
 	text(Vector2(square.get_center().x, square.position.y + 18.0), "С", HORIZONTAL_ALIGNMENT_CENTER, 16, Palette.TURQUOISE_BRIGHT)
@@ -48,7 +53,7 @@ func _draw_content() -> void:
 	text(Vector2(inner.position.x + 14.0, inner.end.y - 9.0), scale_text, HORIZONTAL_ALIGNMENT_LEFT, 17, Palette.TEXT)
 
 
-## Пересчитывает центр и масштаб по зонам, маршруту и самолёту. Масштаб растёт сразу, когда
+## Пересчитывает центр и масштаб по зонам, маршруту, контактам радара и самолёту. Масштаб растёт сразу, когда
 ## содержимое не помещается, и уменьшается, только когда оно занимает меньше половины карты.
 func update_view(zones: Array[MapZone], route: CheckpointRoute) -> void:
 	var points := PackedVector2Array([_flat(aircraft.global_position)])
@@ -58,6 +63,12 @@ func update_view(zones: Array[MapZone], route: CheckpointRoute) -> void:
 	if route != null:
 		for point in route.points:
 			points.append(_flat(point.global_position))
+	for friend in _friendlies():
+		points.append(_flat(friend.global_position))
+	# Контакты радара тоже в кадре: при перехвате видно, откуда и куда идёт группа.
+	if aircraft.radar != null:
+		for contact in aircraft.radar.contacts:
+			points.append(_flat(contact.estimated_position(aircraft.radar.time)))
 	var low := points[0]
 	var high := points[0]
 	for point in points:
@@ -101,6 +112,23 @@ func _draw_grid(square: Rect2) -> void:
 func _draw_zone(square: Rect2, zone: MapZone) -> void:
 	var at := to_map(square, zone.center)
 	var radius := zone.radius / half_extent * square.size.x * 0.5
+	if zone.kind == MapZone.Kind.PROTECTED:
+		# Свой объект: синий круг и щит постоянного размера в центре.
+		draw_circle(at, radius, Color(Palette.NAV_BLUE, 0.16))
+		draw_arc(at, radius, 0.0, TAU, 48, Palette.NAV_BLUE, 2.0, true)
+		var shield := PackedVector2Array([at + Vector2(-6.0, -7.0), at + Vector2(6.0, -7.0), at + Vector2(6.0, 1.0),
+				at + Vector2(0.0, 8.0), at + Vector2(-6.0, 1.0), at + Vector2(-6.0, -7.0)])
+		draw_colored_polygon(shield, Palette.NAV_BLUE)
+		draw_polyline(shield, Palette.OUTLINE, 1.5, true)
+		return
+	if zone.kind == MapZone.Kind.DESTINATION:
+		# Точка назначения ведомого: зелёный круг с флажком.
+		draw_circle(at, radius, Color(Palette.OK, 0.14))
+		draw_arc(at, radius, 0.0, TAU, 48, Palette.OK, 2.0, true)
+		draw_line(at + Vector2(-3.0, 8.0), at + Vector2(-3.0, -9.0), Palette.OK, 2.0, true)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-3.0, -9.0), at + Vector2(8.0, -5.0),
+				at + Vector2(-3.0, -1.0)]), Palette.OK)
+		return
 	if zone.kind == MapZone.Kind.POINT:
 		# Наземная мишень: ромб постоянного размера, отработанная — серый с галочкой.
 		var half := 7.0
@@ -151,6 +179,11 @@ func _draw_contacts(square: Rect2) -> void:
 		var at := to_map(square, _flat(contact.estimated_position(radar.time)))
 		if not square.grow(-2.0).has_point(at):
 			continue
+		# Линия курса: куда контакт долетит за минуту, — видно, к чему идёт группа.
+		var ahead := Vector2(contact.velocity.x, contact.velocity.z) * COURSE_LOOKAHEAD
+		if ahead.length() > 1.0:
+			var tip := to_map(square, _flat(contact.estimated_position(radar.time)) + ahead)
+			draw_line(at, at + (tip - at).limit_length(COURSE_MAX_PX), Color(CONTACT_COLOR, 0.6), 1.5, true)
 		if weapons != null and contact.target == weapons.designated:
 			var color := Palette.OK if weapons.locked else Palette.CAUTION
 			draw_colored_polygon(PackedVector2Array([at + Vector2(0.0, -7.0), at + Vector2(7.0, 0.0),
@@ -158,6 +191,34 @@ func _draw_contacts(square: Rect2) -> void:
 		else:
 			var fade := 1.0 - clampf(contact.age(radar.time) / radar.definition.contact_memory, 0.0, 1.0)
 			draw_circle(at, 4.0, Color(CONTACT_COLOR, 0.35 + 0.65 * fade))
+
+
+## Свои самолёты под AI (ведомый): синие стрелки по курсу.
+func _draw_friendlies(square: Rect2) -> void:
+	for friend in _friendlies():
+		var at := to_map(square, _flat(friend.global_position))
+		if not square.grow(-2.0).has_point(at):
+			continue
+		var forward := -friend.global_transform.basis.z
+		var angle := atan2(forward.x, -forward.z)
+		var shape := PackedVector2Array()
+		for point: Vector2 in [Vector2(0.0, -10.0), Vector2(7.0, 8.0), Vector2(0.0, 3.0), Vector2(-7.0, 8.0)]:
+			shape.append(at + point.rotated(angle))
+		var outline := shape.duplicate()
+		outline.append(shape[0])
+		draw_polyline(outline, Palette.OUTLINE, 3.0, true)
+		draw_colored_polygon(shape, Palette.NAV_BLUE)
+
+
+func _friendlies() -> Array[Aircraft]:
+	var list: Array[Aircraft] = []
+	if not is_inside_tree():
+		return list
+	for node in get_tree().get_nodes_in_group(Aircraft.FRIENDLY_GROUP):
+		var friend := node as Aircraft
+		if friend != null and friend != aircraft and friend.alive:
+			list.append(friend)
+	return list
 
 
 ## Стрелка самолёта, повёрнутая по курсу (0° — север, вверх).
