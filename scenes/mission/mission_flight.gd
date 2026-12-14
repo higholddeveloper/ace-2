@@ -83,6 +83,7 @@ func _build_stage() -> void:
 		_aircraft.weapon_system.set_loadout(mission.loadout)
 	if mission.has_protected_zone():
 		_map_zones["Protected"] = MapZone.new(mission.protected_zone, mission.protected_radius, self, MapZone.Kind.PROTECTED)
+		_add_depot(mission.protected_zone)
 	if mission.is_escort():
 		_spawn_escorted(mission.escorted)
 	if mission.has_route():
@@ -165,6 +166,7 @@ func _spawn_escorted(spawn: EnemySpawn) -> Aircraft:
 	wingman.add_child(pilot)
 
 	_map_zones["Destination"] = MapZone.new(spawn.destination, mission.escort_arrive_radius, self, MapZone.Kind.DESTINATION)
+	_add_depot(spawn.destination)
 	wingman.destroyed.connect(_on_escorted_destroyed.bind(wingman))
 	escorted_aircraft = wingman
 	return wingman

@@ -26,3 +26,4 @@ engine_radius = 0.7
 engine_length = 9.0
 engine_z = 3.0
 hull_color = Color(0.42, 0.48, 0.53, 1)
+wing_dihedral_deg = -1.0

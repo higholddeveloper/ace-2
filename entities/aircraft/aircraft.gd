@@ -25,6 +25,7 @@ var warning_system: WarningSystem
 var damage_model: DamageModel
 var weapon_system: WeaponSystem
 var shield_flash: ShieldFlashKit
+var engine_sound: EngineSound
 var radar: Radar  ## null, если у самолёта нет радара
 var trackable: Trackable
 var alive: bool = true
@@ -75,6 +76,14 @@ func _ready() -> void:
 
 	if definition.model_scene != null:
 		($Model as Node3D).add_child(definition.model_scene.instantiate())
+
+	var effects := AircraftEffects.new()
+	add_child(effects)
+	effects.setup(self)
+
+	engine_sound = EngineSound.new()
+	add_child(engine_sound)
+	engine_sound.setup(self)
 
 	weapon_system = WeaponSystem.new()
 	weapon_system.name = "WeaponSystem"

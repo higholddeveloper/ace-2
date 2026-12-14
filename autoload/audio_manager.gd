@@ -17,6 +17,10 @@ const WARNING_VOLUME_DB := -8.0
 const SFX_BUS := &"SFX"
 const SFX_VOICES := 4
 const SFX_IDS: Array[StringName] = [&"gun_loop", &"launch", &"explosion", &"spark", &"lock_on", &"lock_lost"]
+## Зацикленные звуки двигателя и ветра: громкость и высоту потом задаёт EngineSound.
+const ENGINE_IDS: Array[StringName] = [&"engine_rumble", &"engine_whine", &"engine_burner", &"wind"]
+const ENGINE_LOOP_SECONDS := 2.0
+const ENGINE_SEAM_SECONDS := 0.12  ## нахлёст шума, чтобы стык петли не щёлкал
 const MAX_WORLD_SOUNDS := 10  ## одновременно звучащих звуков в точках мира
 const SPARK_MIN_INTERVAL_MSEC := 60  ## искры попадания чаще не озвучиваются
 const GUN_PULSE_RATE := 25.0  ## условный ритм звука пушки, имп/с (не равен темпу стрельбы)
@@ -49,6 +53,7 @@ var _ui_players: Array[AudioStreamPlayer] = []
 var _next_ui: int = 0
 
 var _sfx_streams: Dictionary[StringName, AudioStreamWAV] = {}
+var _engine_streams: Dictionary[StringName, AudioStreamWAV] = {}
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _next_sfx: int = 0
 var _gun_player: AudioStreamPlayer
@@ -74,6 +79,8 @@ func _ready() -> void:
 		_sfx_players.append(_make_player(SFX_BUS, "Sfx%d" % i))
 	for id: StringName in SFX_IDS:
 		sfx_stream(id)  # строим заранее, чтобы первый взрыв не подвесил кадр
+	for id: StringName in ENGINE_IDS:
+		engine_stream(id)
 	EventBus.warning_raised.connect(_on_warning_raised)
 	EventBus.warning_cleared.connect(_on_warning_cleared)
 	EventBus.gun_started.connect(_on_gun_started)
@@ -114,6 +121,13 @@ func sfx_stream(id: StringName) -> AudioStreamWAV:
 	if not _sfx_streams.has(id):
 		_sfx_streams[id] = _build_sfx(id)
 	return _sfx_streams[id]
+
+
+## Петля двигателя или ветра по идентификатору (см. ENGINE_IDS); строится один раз.
+func engine_stream(id: StringName) -> AudioStreamWAV:
+	if not _engine_streams.has(id):
+		_engine_streams[id] = _build_engine(id)
+	return _engine_streams[id]
 
 
 func gun_is_sounding() -> bool:
@@ -328,6 +342,61 @@ func _build_sfx(id: StringName) -> AudioStreamWAV:
 			return _synthesize([Vector2(700.0, 0.09), Vector2(0.0, 0.03), Vector2(450.0, 0.13)], false)
 	push_error("AudioManager: неизвестный звук %s" % id)
 	return null
+
+
+## Петли двигателя. Тональные части берут целое число периодов за петлю (частоты кратны
+## 0,5 Гц), шум сшивается нахлёстом, поэтому стык не слышен.
+func _build_engine(id: StringName) -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SYNTH_SEED + 7
+	var count := int(ENGINE_LOOP_SECONDS * SAMPLE_RATE)
+	var seam := int(ENGINE_SEAM_SECONDS * SAMPLE_RATE)
+	var noise := PackedFloat32Array()
+	noise.resize(count + seam)
+	var low := 0.0
+	var low2 := 0.0
+	var smooth := 0.05
+	match id:
+		&"engine_burner":
+			smooth = 0.22
+		&"wind":
+			smooth = 0.4
+		&"engine_whine":
+			smooth = 0.9
+	for i in count + seam:
+		var white := rng.randf_range(-1.0, 1.0)
+		low += (white - low) * smooth
+		low2 += (low - low2) * 0.5
+		match id:
+			&"wind":
+				noise[i] = low - low2  # убираем низ: остаётся шорох
+			&"engine_whine":
+				noise[i] = white - low  # только верх
+			_:
+				noise[i] = low
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	for i in count:
+		var value := noise[i]
+		if i < seam:
+			var mix := float(i) / seam
+			value = noise[i] * mix + noise[count + i] * (1.0 - mix)
+		samples[i] = value
+	for i in count:
+		var t := float(i) / SAMPLE_RATE
+		match id:
+			&"engine_rumble":
+				var wobble := 0.75 + 0.25 * sin(TAU * 4.0 * t)
+				samples[i] = samples[i] * 2.4 + (sin(TAU * 62.0 * t) * 0.7 + sin(TAU * 124.0 * t) * 0.4
+						+ sin(TAU * 186.5 * t) * 0.18) * wobble
+			&"engine_whine":
+				samples[i] = samples[i] * 0.12 + sin(TAU * 820.0 * t) * (0.6 + 0.1 * sin(TAU * 2.0 * t)) \
+						+ sin(TAU * 1640.0 * t) * 0.3 + sin(TAU * 2461.0 * t) * 0.12
+			&"engine_burner":
+				samples[i] = samples[i] * 3.0 * (0.8 + 0.12 * sin(TAU * 11.0 * t) + 0.08 * sin(TAU * 17.0 * t))
+			&"wind":
+				samples[i] = samples[i] * 6.0
+	return _to_wav(samples, true, 0.8)
 
 
 ## Очередь пушки: ритмичные хлопки из сглаженного шума и низкого удара. Зацикливается.

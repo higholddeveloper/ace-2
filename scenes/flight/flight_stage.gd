@@ -6,6 +6,9 @@ extends Node3D
 ## первый вылет → _on_stage_ready().
 
 const AIRCRAFT_SCENE := preload("res://entities/aircraft/aircraft.tscn")
+const SKY_SHADER := preload("res://world/sky/sky.gdshader")
+## Ближе к центру карты стоит аэродром.
+const AIRFIELD_RADIUS := 2500.0
 const DEFAULT_AIRCRAFT_ID := &"striker_s1"
 const RESPAWN_DELAY := 3.0
 const DEBUG_KEYS: Array[StringName] = [&"Скорость", &"Высота", &"Атака", &"Перегрузка", &"Тяга"]
@@ -27,6 +30,7 @@ var _respawn_timer: SceneTreeTimer
 ## Зоны мишеней для полётной карты: имя мишени → зона.
 var _map_zones: Dictionary[String, MapZone] = {}
 var _terrain: TestTerrain
+var _forest: Forest
 
 
 func _ready() -> void:
@@ -40,6 +44,7 @@ func _ready() -> void:
 	add_child(_terrain)
 	add_child(TargetRegistry.new())
 	_build_environment()
+	_build_world()
 
 	_aircraft = AIRCRAFT_SCENE.instantiate() as Aircraft
 	_aircraft.definition = definition
@@ -156,6 +161,7 @@ func _spawn_drone(drone_name: String, center: Vector3, radius: float, speed: flo
 
 ## Наземная мишень на земле в точке (x, z) карты; высоту берёт у рельефа.
 func _spawn_ground_target(target_name: String, at: Vector2, yaw_deg: float = 0.0) -> GroundTarget:
+	_terrain.add_clearing(at, 220.0)
 	var target := GroundTarget.new()
 	target.name = target_name
 	add_child(target)
@@ -232,24 +238,47 @@ func _on_destroyed(_source: Node3D) -> void:
 		_spawn()
 
 
+## Аэродром в центре, лес вокруг камеры и кучевые облака.
+func _build_world() -> void:
+	add_child(GroundBase.airfield(_terrain, Vector2.ZERO))
+	_forest = Forest.new()
+	_forest.name = "Forest"
+	_forest.terrain = _terrain
+	add_child(_forest)
+	var clouds := CloudField.new()
+	clouds.name = "Clouds"
+	add_child(clouds)
+
+
+## База (склады, баки) у охраняемого объекта или точки назначения. Объект в центре карты —
+## это сам аэродром, второй базы там не нужно.
+func _add_depot(at: Vector2) -> void:
+	if at.length() < AIRFIELD_RADIUS:
+		return
+	add_child(GroundBase.depot(_terrain, at))
+
+
 func _build_environment() -> void:
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#2d5f86")
-	sky_material.sky_horizon_color = Color("#a9c9d2")
-	sky_material.ground_horizon_color = Color("#a9c9d2")
-	sky_material.ground_bottom_color = Color("#3a4a50")
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = SKY_SHADER
 	var sky := Sky.new()
 	sky.sky_material = sky_material
+	# Облака в шейдере неба зависят от положения камеры; без этого режима карта отражений
+	# пересчитывалась бы каждый кадр.
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_sky_contribution = 0.85
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_white = 6.0
 	environment.fog_enabled = true
-	environment.fog_light_color = Color("#a9c9d2")
-	environment.fog_density = 0.00003
-	environment.fog_aerial_perspective = 0.4
+	environment.fog_light_color = Color("#b3cbd8")
+	environment.fog_density = 0.000022
+	environment.fog_aerial_perspective = 0.5
+	environment.fog_sky_affect = 0.25
 	var world_environment := WorldEnvironment.new()
 	world_environment.name = "WorldEnvironment"
 	world_environment.environment = environment
@@ -258,7 +287,8 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
-	sun.light_energy = 1.2
+	sun.light_color = Color("#fff3df")
+	sun.light_energy = 1.25
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 200.0
 	add_child(sun)
