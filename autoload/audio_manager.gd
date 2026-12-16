@@ -344,58 +344,84 @@ func _build_sfx(id: StringName) -> AudioStreamWAV:
 	return null
 
 
-## Петли двигателя. Тональные части берут целое число периодов за петлю (частоты кратны
-## 0,5 Гц), шум сшивается нахлёстом, поэтому стык не слышен.
+## Петли двигателя из шума: шум сшивается нахлёстом, поэтому стык не слышен.
 func _build_engine(id: StringName) -> AudioStreamWAV:
+	# Реактивный двигатель — это шум, а не тоны: гул — низкий шум с неровной громкостью, свист
+	# турбины — узкополосный шум (резонатор на белом шуме, у него «живая» высота, а не чистая
+	# синусоида), форсаж — широкий рёв с потрескиванием, ветер — шорох. Петля сшита нахлёстом.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SYNTH_SEED + 7
 	var count := int(ENGINE_LOOP_SECONDS * SAMPLE_RATE)
 	var seam := int(ENGINE_SEAM_SECONDS * SAMPLE_RATE)
+	var total := count + seam
 	var noise := PackedFloat32Array()
-	noise.resize(count + seam)
+	noise.resize(total)
+	# Неровность громкости: медленно меняющийся шум (около 5–9 Гц), общий для всей петли.
+	var wobble := PackedFloat32Array()
+	wobble.resize(total)
+	var wob := 0.0
 	var low := 0.0
 	var low2 := 0.0
+	var low3 := 0.0
 	var smooth := 0.05
 	match id:
 		&"engine_burner":
 			smooth = 0.22
 		&"wind":
 			smooth = 0.4
-		&"engine_whine":
-			smooth = 0.9
-	for i in count + seam:
+	# Резонаторы свиста: частоты и добротность, пара для биения.
+	var f1 := 2350.0
+	var f2 := 3450.0
+	var r1 := 0.9965
+	var r2 := 0.995
+	var c1 := 2.0 * r1 * cos(TAU * f1 / SAMPLE_RATE)
+	var c2 := 2.0 * r2 * cos(TAU * f2 / SAMPLE_RATE)
+	var y1a := 0.0
+	var y1b := 0.0
+	var y2a := 0.0
+	var y2b := 0.0
+	for i in total:
 		var white := rng.randf_range(-1.0, 1.0)
 		low += (white - low) * smooth
 		low2 += (low - low2) * 0.5
+		low3 += (white - low3) * 0.012
+		wob += (rng.randf_range(-1.0, 1.0) - wob) * 0.0009
+		wobble[i] = wob
 		match id:
 			&"wind":
 				noise[i] = low - low2  # убираем низ: остаётся шорох
 			&"engine_whine":
-				noise[i] = white - low  # только верх
+				var y1 := white * 0.05 + c1 * y1a - r1 * r1 * y1b
+				y1b = y1a
+				y1a = y1
+				var y2 := white * 0.05 + c2 * y2a - r2 * r2 * y2b
+				y2b = y2a
+				y2a = y2
+				noise[i] = y1 + y2 * 0.55 + (white - low) * 0.03
+			&"engine_rumble":
+				noise[i] = low * 1.3 + low3 * 3.2
 			_:
 				noise[i] = low
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 	for i in count:
 		var value := noise[i]
+		var shake := wobble[i]
 		if i < seam:
 			var mix := float(i) / seam
 			value = noise[i] * mix + noise[count + i] * (1.0 - mix)
-		samples[i] = value
-	for i in count:
-		var t := float(i) / SAMPLE_RATE
+			shake = wobble[i] * mix + wobble[count + i] * (1.0 - mix)
 		match id:
 			&"engine_rumble":
-				var wobble := 0.75 + 0.25 * sin(TAU * 4.0 * t)
-				samples[i] = samples[i] * 2.4 + (sin(TAU * 62.0 * t) * 0.7 + sin(TAU * 124.0 * t) * 0.4
-						+ sin(TAU * 186.5 * t) * 0.18) * wobble
+				# Неровный гул: громкость качается шумом, а не ровной синусоидой.
+				samples[i] = value * (1.0 + shake * 14.0)
 			&"engine_whine":
-				samples[i] = samples[i] * 0.12 + sin(TAU * 820.0 * t) * (0.6 + 0.1 * sin(TAU * 2.0 * t)) \
-						+ sin(TAU * 1640.0 * t) * 0.3 + sin(TAU * 2461.0 * t) * 0.12
+				samples[i] = value * (1.0 + shake * 9.0)
 			&"engine_burner":
-				samples[i] = samples[i] * 3.0 * (0.8 + 0.12 * sin(TAU * 11.0 * t) + 0.08 * sin(TAU * 17.0 * t))
+				var crackle := 1.0 + shake * 12.0
+				samples[i] = value * 3.0 * crackle
 			&"wind":
-				samples[i] = samples[i] * 6.0
+				samples[i] = value * 6.0
 	return _to_wav(samples, true, 0.8)
 
 

@@ -47,7 +47,7 @@ extends Node3D
 @export var engine_z: float = 2.6
 
 @export_group("Окраска")
-@export var hull_color: Color = Color("#5a6670")
+@export var hull_color: Color = Color("#262d34")
 @export var accent_color: Color = Color("#39d0c8")
 
 const RING_POINTS := 24
@@ -57,7 +57,7 @@ const SUPER_EXPONENT := 2.6  ## 2 — эллипс, больше — «скру�
 const BELLY_SHARE := 0.88  ## нижняя половина сечения чуть площе верхней
 const NOSE_OVERHANG := 0.4  ## какая доля длины носа выступает за фюзеляж
 const NOZZLE_LENGTH := 0.55
-const BELLY_LIGHTEN := 0.22
+const BELLY_LIGHTEN := 0.12
 const RADOME_DARKEN := 0.4
 
 var _hull_material: StandardMaterial3D

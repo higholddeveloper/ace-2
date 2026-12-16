@@ -47,6 +47,10 @@ enum Kind { TARGET_RANGE, GROUND_RANGE, DUEL, INTERCEPT, ESCORT, PATROL, DEFENSE
 ## Обучение: шаги урока по порядку. Все выполнены — задание выполнено.
 @export var training_steps: Array[TrainingStep] = []
 
+@export_group("Погода")
+## Погода и время суток вылета: id набора из WeatherPreset (clear, haze, overcast, dusk).
+@export var weather: StringName = WeatherPreset.CLEAR
+
 @export_group("Оснащение")
 ## Список оснащения: раскладывается по подходящим точкам подвески выбранного самолёта
 ## (каждый элемент — на первую свободную точку, что его принимает); пусто — штатная загрузка.
@@ -187,6 +191,8 @@ func validate() -> PackedStringArray:
 			if step.goal in [TrainingStep.Goal.DESTROY, TrainingStep.Goal.DESTROY_ALL, TrainingStep.Goal.SELECT_TARGET] \
 					and target_count() == 0:
 				problems.append("шаг «%s»: в задании нет целей" % step.text)
+	if not WeatherPreset.has(weather):
+		problems.append("неизвестная погода «%s» (есть: %s)" % [weather, ", ".join(PackedStringArray(WeatherPreset.ids()))])
 	if kind == Kind.DEFENSE and zone_strength < 1:
 		problems.append("защита зоны: прочность объекта (zone_strength) меньше единицы")
 	return problems

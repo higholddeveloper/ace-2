@@ -55,6 +55,7 @@ func _ready() -> void:
 	spawn_altitude = mission.spawn_altitude
 	spawn_speed = mission.spawn_speed
 	respawn_on_elimination = false
+	weather_id = mission.weather
 	super._ready()
 
 

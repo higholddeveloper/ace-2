@@ -37,6 +37,16 @@ func _ready() -> void:
 	_build()
 
 
+## Выставляет параметр шейдера местности (тени облаков и самолётов, свет погоды).
+func set_shader_value(parameter: StringName, value: Variant) -> void:
+	_material.set_shader_parameter(parameter, value)
+
+
+## Текущее значение параметра шейдера местности (для проверок).
+func get_shader_value(parameter: StringName) -> Variant:
+	return _material.get_shader_parameter(parameter)
+
+
 ## Высота рельефа в точке, м.
 func get_height(x: float, z: float) -> float:
 	var distance := Vector2(x, z).length()

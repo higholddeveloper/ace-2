@@ -4,7 +4,7 @@ extends Node3D
 ## плавно доворачивает к цели (CurveSteering), срабатывает рядом с целью или при ударе.
 ## Цель берёт из TargetRegistry, о стрелке знает только сторону.
 
-const TRAIL_COLORS: Array[Color] = [Color(1.0, 0.8, 0.45, 0.0), Color(0.9, 0.9, 0.88, 0.5), Color(0.75, 0.78, 0.8, 0.3), Color(0.7, 0.72, 0.75, 0.0)]
+const NOZZLE := Vector3(0.0, 0.0, 1.5)  ## сопло в системе ракеты (хвост — +Z)
 const GRAVITY := Vector3(0.0, -Units.G0, 0.0)
 const NO_TARGET_TIMEOUT := 4.0  ## с без цели, затем снаряд исчезает
 
@@ -17,7 +17,7 @@ var tracker: TargetTracker
 var _steering: SteeringParams
 var _shooter: Node3D
 var _registry: TargetRegistry
-var _trail: CPUParticles3D
+var _trail: SmokeTrail
 var _flame: Node3D
 var _no_target_time: float = 0.0
 var _burst_done: bool = false
@@ -55,8 +55,8 @@ func _physics_process(delta: float) -> void:
 
 	var forward := -global_transform.basis.z
 	var target := tracker.update(_registry, global_position, forward)
-	if _trail != null:
-		_trail.emitting = age < _steering.burn_time
+	if _trail != null and _trail.emitting and age >= _steering.burn_time:
+		_trail.finish()
 	if _flame != null:
 		_flame.visible = age < _steering.burn_time
 		_flame.scale = Vector3(1.0, 1.0, 3.5 + 1.2 * sin(age * 70.0))
@@ -89,6 +89,8 @@ func _physics_process(delta: float) -> void:
 		global_transform = Transform3D(Basis.looking_at(velocity, up), next)
 	else:
 		global_position = next
+	if _trail != null:
+		_trail.move_to(global_transform * NOZZLE)
 
 
 func _raycast(from: Vector3, to: Vector3) -> Dictionary:
@@ -155,20 +157,10 @@ func _build_visual() -> void:
 
 	if not EffectKit.visuals_enabled():
 		return
-	# Дымный след: мягкие спрайты, тянется за ракетой в мировых координатах.
-	_trail = EffectKit.particles(70, 2.4, false)
-	_trail.name = "Trail"
-	_trail.position = Vector3(0.0, 0.0, 1.5)
-	_trail.direction = Vector3(0.0, 0.0, 1.0)
-	_trail.spread = 6.0
-	_trail.initial_velocity_min = 0.5
-	_trail.initial_velocity_max = 2.0
-	_trail.scale_amount_min = 1.1
-	_trail.scale_amount_max = 1.8
-	_trail.scale_amount_curve = EffectKit.size_curve(0.35, 0.8, 1.6, 0.3)
-	_trail.color_ramp = EffectKit.ramp(TRAIL_COLORS)
-	_trail.emitting = true
+	# Дымный след: сплошная лента в мировых координатах, тянется за соплом, пока горит мотор.
+	_trail = SmokeTrail.new()
 	add_child(_trail)
+	_trail.move_to(global_transform * NOZZLE)
 
 	# Огонь мотора: короткий конус позади корпуса, пока горит двигатель.
 	_flame = EffectKit.flame_cone(0.16, Color(1.0, 0.6, 0.2, 1.0), 1.1)
@@ -181,15 +173,10 @@ func _build_visual() -> void:
 func _leave_trail() -> void:
 	if _trail == null or not is_inside_tree():
 		return
-	_trail.emitting = false
+	_trail.finish()
 	var root := get_tree().current_scene
 	if root == null:
 		return
-	var at := _trail.global_position
 	remove_child(_trail)
 	root.add_child(_trail)
-	_trail.global_position = at
-	var tween := _trail.create_tween()
-	tween.tween_interval(_trail.lifetime + 0.2)
-	tween.tween_callback(_trail.queue_free)
 	_trail = null

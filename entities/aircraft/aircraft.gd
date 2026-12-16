@@ -9,6 +9,8 @@ signal destroyed(source: Node3D)
 
 ## Свои самолёты под управлением AI (ведомый при сопровождении): их показывают стекло и карта.
 const FRIENDLY_GROUP := &"friendly_aircraft"
+## Все самолёты сцены, живые и обломки: по группе их находят тени на земле и огни.
+const GROUP := &"aircraft"
 
 @export var definition: AircraftDefinition
 ## Самолёт игрока: только он подаёт сигналы кабины (предупреждения, звук пушки, захват) и
@@ -26,6 +28,7 @@ var damage_model: DamageModel
 var weapon_system: WeaponSystem
 var shield_flash: ShieldFlashKit
 var engine_sound: EngineSound
+var lights: AircraftLights
 var radar: Radar  ## null, если у самолёта нет радара
 var trackable: Trackable
 var alive: bool = true
@@ -77,9 +80,15 @@ func _ready() -> void:
 	if definition.model_scene != null:
 		($Model as Node3D).add_child(definition.model_scene.instantiate())
 
+	add_to_group(GROUP)
+
 	var effects := AircraftEffects.new()
 	add_child(effects)
 	effects.setup(self)
+
+	lights = AircraftLights.new()
+	add_child(lights)
+	lights.setup(self)
 
 	engine_sound = EngineSound.new()
 	add_child(engine_sound)

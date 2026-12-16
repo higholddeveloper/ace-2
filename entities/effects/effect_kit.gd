@@ -91,7 +91,7 @@ static func size_curve(start: float, peak: float, finish: float, peak_at: float 
 ## Заготовка CPUParticles3D с мягкими спрайтами; остальное настраивает вызывающий.
 static func particles(amount: int, lifetime: float, additive: bool) -> CPUParticles3D:
 	var emitter := CPUParticles3D.new()
-	emitter.amount = amount
+	emitter.amount = GraphicsQuality.scaled_amount(amount)
 	emitter.lifetime = lifetime
 	emitter.mesh = puff_mesh(additive)
 	emitter.local_coords = false

@@ -51,6 +51,7 @@ trigger_point = 5
 [resource]
 script = ExtResource("1_mission")
 id = &"patrol_far_line"
+weather = &"haze"
 display_name = "Патрулирование: дальний рубеж"
 description = "Шесть точек дальнего рубежа; противник опытный."
 kind = 5

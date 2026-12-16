@@ -26,6 +26,22 @@ uniform vec3 grid_color : source_color = vec3(0.17, 0.77, 0.71);
 uniform float grid_step = 1000.0;
 uniform float grid_strength = 0.0;
 
+// Тени облаков и самолётов на земле. Солнечные тени Godot считает только рядом с камерой, а с
+// высоты земля иначе выглядела бы вечно залитой светом. Карта облаков (R8, 1 — плотное облако)
+// покрывает квадрат ±cloud_map_half_extent; sun_slant — сдвиг по земле на метр высоты в
+// сторону солнца: тень ложится дальше от солнца, чем облако.
+uniform sampler2D cloud_map : filter_linear, repeat_disable, hint_default_black;
+uniform float cloud_map_half_extent = 65000.0;
+uniform float cloud_height = 3100.0;
+uniform float cloud_shadow_strength = 0.0;
+uniform vec2 sun_slant = vec2(0.0);
+// Самолёты: x, y, z центра и радиус тени (половина размаха); пустой — радиус 0. Четыре ближайших.
+uniform vec4 shadow_caster_0 = vec4(0.0);
+uniform vec4 shadow_caster_1 = vec4(0.0);
+uniform vec4 shadow_caster_2 = vec4(0.0);
+uniform vec4 shadow_caster_3 = vec4(0.0);
+uniform float aircraft_shadow_strength = 1.0;
+
 varying vec3 world_position;
 varying vec3 world_normal;
 
@@ -106,6 +122,21 @@ vec3 runway_color(vec2 l, float aa) {
 	marking = max(marking, zone * step(5.0, abs(l.x)) * step(abs(l.x), 14.0));
 	marking *= clamp(1.6 - aa / 1.5, 0.0, 1.0);
 	return mix(asphalt, srgb(vec3(0.86, 0.86, 0.82)), marking);
+}
+
+// Тень одного самолёта на земле в точке p высоты h: чем выше самолёт, тем она шире и бледнее.
+// Размытие взято вдвое меньше настоящего (диск солнца 0,0093 рад): с километровой высоты
+// настоящая тень истребителя почти не видна, а ориентир высоты нужен. Обычная тень солнца достаёт на 1500 м от камеры, то есть до высоты
+// самолёта около километра: ниже её рисует она, а эта тень проявляется выше 650 м.
+float caster_shadow(vec4 caster, vec2 p, float h) {
+	float height_above = caster.y - h;
+	if (caster.w <= 0.0 || height_above <= 650.0) {
+		return 0.0;
+	}
+	vec2 at_altitude = p + sun_slant * height_above;
+	float blur = height_above * 0.004 + 1.0;
+	float inside = 1.0 - smoothstep(caster.w - blur, caster.w + blur, length(at_altitude - caster.xz));
+	return inside * caster.w / (caster.w + 0.5 * blur) * smoothstep(650.0, 1000.0, height_above);
 }
 
 void fragment() {
@@ -193,7 +224,18 @@ void fragment() {
 	// Вода блестит: низкая шероховатость и мелкая рябь в нормали.
 	vec3 water_color = mix(srgb(vec3(0.12, 0.25, 0.3)), srgb(vec3(0.17, 0.33, 0.36)), value_noise(p / 300.0));
 	color = mix(color, water_color, water);
-	ALBEDO = mix(color, grid_color, cell_lines * grid_strength);
+	color = mix(color, grid_color, cell_lines * grid_strength);
+
+	// Тень облаков: карта берётся в точке, где луч к солнцу пересекает высоту облаков.
+	if (cloud_shadow_strength > 0.0) {
+		vec2 cloud_at = p + sun_slant * max(cloud_height - h, 0.0);
+		float cover = texture(cloud_map, cloud_at / (2.0 * cloud_map_half_extent) + 0.5).r;
+		color *= 1.0 - cloud_shadow_strength * smoothstep(0.1, 0.6, cover);
+	}
+	float aircraft_shadow = max(max(caster_shadow(shadow_caster_0, p, h), caster_shadow(shadow_caster_1, p, h)),
+			max(caster_shadow(shadow_caster_2, p, h), caster_shadow(shadow_caster_3, p, h)));
+	color *= 1.0 - 0.55 * aircraft_shadow * aircraft_shadow_strength;
+	ALBEDO = color;
 	ROUGHNESS = mix(0.95, 0.08, water);
 	SPECULAR = mix(0.25, 0.6, water);
 	if (water > 0.0) {

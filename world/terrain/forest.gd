@@ -7,7 +7,7 @@ extends Node3D
 ## В headless (автопроверки) деревья не строятся: их никто не видит, а время тратится.
 
 const CHUNK_SIZE := 1500.0
-const VIEW_RADIUS := 6000.0
+const VIEW_RADIUS := 6000.0  ## наибольшая дальность (качество high), на меньших уровнях — GraphicsQuality
 const SPACING := 34.0  ## м между узлами сетки посадки
 ## Выше этой высоты над землёй деревья не нужны: их почти не видно.
 const MAX_VISIBLE_HEIGHT := 6000.0
@@ -86,12 +86,13 @@ func plant_now(key: Vector2i) -> Array[Vector4]:
 ## Участки в радиусе обзора, ближние первыми.
 func _chunks_around(at: Vector2) -> Array[Vector2i]:
 	var center := Vector2i(floori(at.x / CHUNK_SIZE), floori(at.y / CHUNK_SIZE))
-	var reach := ceili(VIEW_RADIUS / CHUNK_SIZE)
+	var radius := minf(float(GraphicsQuality.value("tree_radius")), VIEW_RADIUS)
+	var reach := ceili(radius / CHUNK_SIZE)
 	var keys: Array[Vector2i] = []
 	for dx in range(-reach, reach + 1):
 		for dz in range(-reach, reach + 1):
 			var key := center + Vector2i(dx, dz)
-			if _chunk_distance(key, at) < VIEW_RADIUS:
+			if _chunk_distance(key, at) < radius:
 				keys.append(key)
 	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _chunk_distance(a, at) < _chunk_distance(b, at))
 	return keys

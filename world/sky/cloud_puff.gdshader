@@ -8,12 +8,13 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 
 uniform vec3 light_color : source_color = vec3(1.0, 1.0, 1.0);
 uniform vec3 shadow_color : source_color = vec3(0.68, 0.72, 0.8);
-uniform float shade : hint_range(0.0, 1.0) = 0.0;
 uniform float near_fade = 350.0;
 uniform float opacity = 0.8;
 
 varying float camera_distance;
 varying vec2 seed;
+// Оттенок клуба (0 — светлый, 1 — серый) приходит из пользовательских данных экземпляра MultiMesh.
+varying float shade;
 
 void vertex() {
 	vec3 center = MODEL_MATRIX[3].xyz;
@@ -24,6 +25,7 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
 	camera_distance = length(CAMERA_POSITION_WORLD - center);
 	seed = center.xz / 97.0;
+	shade = INSTANCE_CUSTOM.x;
 }
 
 void fragment() {

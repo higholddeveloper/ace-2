@@ -36,6 +36,7 @@ destination = Vector2(600, 12000)
 [resource]
 script = ExtResource("1_mission")
 id = &"intercept_strike"
+weather = &"overcast"
 display_name = "Перехват: штурмовики"
 description = "Три штурмовика идут к аэродрому за вашей спиной — сбить всех."
 kind = 3

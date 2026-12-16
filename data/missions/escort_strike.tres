@@ -74,6 +74,7 @@ delay = 90.0
 [resource]
 script = ExtResource("1_mission")
 id = &"escort_strike"
+weather = &"overcast"
 display_name = "Сопровождение: штурмовик"
 description = "Доведите свой штурмовик до аэродрома в 36 км к северу."
 kind = 4

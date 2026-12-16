@@ -5,12 +5,16 @@ extends Node
 signal changed(section: String, key: String, value: Variant)
 
 const PATH := "user://settings.cfg"
+## Меньше этого окно сделать нельзя: макет рассчитан на 1920×1080, на 1024×576 он ужат
+## до 0,53 (мелкий текст ещё читается), дальше подписи на приборах уже нельзя разобрать.
+const MIN_WINDOW_SIZE := Vector2i(1024, 576)
 
 const DEFAULTS: Dictionary = {
 	"video": {
 		"fullscreen": false,
 		"vsync": true,
 		"max_fps": 0,
+		"quality": "low",  ## low, medium, high: см. GraphicsQuality
 	},
 	"audio": {
 		"master": 1.0,
@@ -37,6 +41,7 @@ var _config := ConfigFile.new()
 
 
 func _ready() -> void:
+	get_tree().root.min_size = MIN_WINDOW_SIZE
 	load_settings()
 	apply_all()
 

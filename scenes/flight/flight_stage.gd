@@ -11,6 +11,8 @@ const SKY_SHADER := preload("res://world/sky/sky.gdshader")
 const AIRFIELD_RADIUS := 2500.0
 const DEFAULT_AIRCRAFT_ID := &"striker_s1"
 const RESPAWN_DELAY := 3.0
+## Наибольшая дальность теней солнца, м (качество high); на других уровнях — GraphicsQuality.
+const SHADOW_DISTANCE := 1500.0
 const DEBUG_KEYS: Array[StringName] = [&"Скорость", &"Высота", &"Атака", &"Перегрузка", &"Тяга"]
 ## Группа полётной сцены: по ней приборы кабины (карта) находят сцену.
 const GROUP := &"flight_stage"
@@ -20,6 +22,8 @@ var spawn_altitude: float = 2000.0
 var spawn_speed: float = 200.0  ## м/с
 ## Самолёт возвращается в начальную точку после выбывания (в песочнице да, в задании нет).
 var respawn_on_elimination: bool = true
+## Погода вылета (id набора WeatherPreset): небо, солнце, туман, облака, дождь.
+var weather_id: StringName = WeatherPreset.CLEAR
 
 var _aircraft: Aircraft
 var _camera: ChaseCamera
@@ -31,6 +35,8 @@ var _respawn_timer: SceneTreeTimer
 var _map_zones: Dictionary[String, MapZone] = {}
 var _terrain: TestTerrain
 var _forest: Forest
+var _weather: Weather
+var _ground_shadows: GroundShadows
 
 
 func _ready() -> void:
@@ -247,7 +253,10 @@ func _build_world() -> void:
 	add_child(_forest)
 	var clouds := CloudField.new()
 	clouds.name = "Clouds"
+	clouds.preset = WeatherPreset.get_preset(weather_id)
 	add_child(clouds)
+	if _weather != null:
+		_weather.bind_clouds(clouds)
 
 
 ## База (склады, баки) у охраняемого объекта или точки назначения. Объект в центре карты —
@@ -290,8 +299,34 @@ func _build_environment() -> void:
 	sun.light_color = Color("#fff3df")
 	sun.light_energy = 1.25
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 200.0
+	# Тени солнца: на high четыре каскада до 1500 м (самолёт, ангары и деревья вблизи резкие,
+	# холмы вдали мягкие), на low два каскада до 350 м; у границы тени плавно сходят на нет.
+	# Дальше тени облаков и самолётов рисует шейдер местности.
+	var four_splits: bool = GraphicsQuality.value("shadow_splits") >= 4
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if four_splits \
+			else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = GraphicsQuality.value("shadow_distance")
+	sun.directional_shadow_split_1 = 0.04 if four_splits else 0.2
+	sun.directional_shadow_split_2 = 0.14
+	sun.directional_shadow_split_3 = 0.4
+	sun.directional_shadow_fade_start = 0.85
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 1.4
 	add_child(sun)
+
+	_weather = Weather.new()
+	_weather.name = "Weather"
+	_weather.preset = WeatherPreset.get_preset(weather_id)
+	_weather.environment = environment
+	_weather.sky_material = sky_material
+	_weather.sun = sun
+	_weather.terrain = _terrain
+	add_child(_weather)
+	_ground_shadows = GroundShadows.new()
+	_ground_shadows.name = "GroundShadows"
+	_ground_shadows.terrain = _terrain
+	add_child(_ground_shadows)
 
 
 func _build_hint() -> Label:

@@ -118,6 +118,7 @@ delay = 180.0
 [resource]
 script = ExtResource("1_mission")
 id = &"defense_ring"
+weather = &"dusk"
 display_name = "Кольцо обороны"
 description = "Четыре волны со всех сторон, объект выдержит только один прорыв."
 kind = 6

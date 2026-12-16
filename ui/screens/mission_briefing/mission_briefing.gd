@@ -81,6 +81,8 @@ func _select(mission: MissionDefinition) -> void:
 			aircraft.display_name if aircraft != null else String(mission.aircraft_id),
 			limit / 60, limit % 60, goal]
 	_briefing.text = mission.briefing
+	if mission.weather != WeatherPreset.CLEAR:
+		_briefing.text += "\n\nПогода: %s." % WeatherPreset.get_preset(mission.weather).title
 	for button: Button in _list.get_children():
 		button.button_pressed = button.get_meta(&"mission_id") == mission.id
 
@@ -171,6 +173,9 @@ func _build() -> void:
 	details.add_child(_title)
 	_facts = Label.new()
 	_facts.add_theme_color_override(&"font_color", Palette.TURQUOISE)
+	# Строка условий длинная (у обороны — три пары «название значение»): без переноса она
+	# расширяла экран шире 1920.
+	_facts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(_facts)
 	details.add_child(HSeparator.new())
 	_briefing = Label.new()
